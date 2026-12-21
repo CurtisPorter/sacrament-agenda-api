@@ -1,0 +1,6 @@
+.git
+.env
+data/
+README.md
+*.test
+sacrament-program

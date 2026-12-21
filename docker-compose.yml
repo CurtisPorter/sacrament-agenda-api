@@ -1,0 +1,31 @@
+services:
+  sacrament-program:
+    build:
+      context: .
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    image: sacrament-program:latest
+    restart: unless-stopped
+    ports:
+      - "${HOST_PORT:-8080}:8080"
+    environment:
+      PORT: "8080"
+      DATA_DIR: /app/data
+      TEMPLATE_PATH: /app/sacrament_meeting_agenda_template.md
+      API_KEY: "${API_KEY:?Set API_KEY in .env or your shell}"
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:?Set OPENROUTER_API_KEY in .env or your shell}"
+      OPENROUTER_MODEL: "${OPENROUTER_MODEL:-openai/gpt-4o-mini}"
+      OPENROUTER_BASE_URL: "${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}"
+      OPENROUTER_TIMEOUT: "${OPENROUTER_TIMEOUT:-60s}"
+      OPENROUTER_SITE_URL: "${OPENROUTER_SITE_URL:-}"
+      OPENROUTER_APP_NAME: "${OPENROUTER_APP_NAME:-}"
+    volumes:
+      - ./data:/app/data
+      - ./sacrament_meeting_agenda_template.md:/app/sacrament_meeting_agenda_template.md:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/api/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
