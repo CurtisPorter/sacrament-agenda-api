@@ -1,0 +1,690 @@
+{
+  "info": {
+    "description": "Fills dated sacrament meeting agendas from free-form text using an OpenRouter agent. The specification is generated from the running application's routes and Go types.",
+    "title": "Sacrament Program API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.0.3",
+  "paths": {
+    "/api/healthz": {
+      "get": {
+        "description": "Returns ok when the service is running.",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "description": "Always ok when the service is running",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "summary": "Health check"
+      }
+    },
+    "/api/programs": {
+      "post": {
+        "description": "Extracts program details from free-form text and writes them to the dated markdown file. Creates the file from the template when it does not exist; otherwise updates only the supplied fields.",
+        "operationId": "createOrUpdateProgram",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "date": "2026-12-27",
+                "text": "Bishop Alan Reed presides. Ann Lee speaks on faith. Opening hymn: Amazing Grace, number 23. Bishop Reed gives the benediction.",
+                "parts": {
+                  "musical numbers": "Primary children sing 'I Am a Child of God' as the intermediate item."
+                }
+              },
+              "schema": {
+                "properties": {
+                  "date": {
+                    "description": "Meeting date in YYYY-MM-DD form; determines the markdown filename",
+                    "type": "string"
+                  },
+                  "parts": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Optional labeled snippets of free-form notes",
+                    "type": "object"
+                  },
+                  "text": {
+                    "description": "Free-form notes about the meeting",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "date"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "created": {
+                      "description": "True when the file was created from the template",
+                      "type": "boolean"
+                    },
+                    "date": {
+                      "description": "Meeting date from the request",
+                      "type": "string"
+                    },
+                    "extracted": {
+                      "description": "Structured details extracted by the agent",
+                      "properties": {
+                        "announcements": {
+                          "description": "Announcements",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "benediction": {
+                          "description": "Person offering the closing prayer",
+                          "type": "string"
+                        },
+                        "closing_hymn": {
+                          "description": "Closing hymn",
+                          "properties": {
+                            "number": {
+                              "description": "Hymn number, if stated",
+                              "type": "string"
+                            },
+                            "title": {
+                              "description": "Hymn or musical number name",
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "conducting": {
+                          "description": "Who conducts the meeting",
+                          "type": "string"
+                        },
+                        "date": {
+                          "description": "Meeting date in YYYY-MM-DD form",
+                          "type": "string"
+                        },
+                        "intermediate_item": {
+                          "description": "Intermediate hymn or musical number",
+                          "type": "string"
+                        },
+                        "invocation": {
+                          "description": "Person offering the opening prayer",
+                          "type": "string"
+                        },
+                        "meeting_type": {
+                          "description": "regular or fast_testimony",
+                          "type": "string"
+                        },
+                        "membership_records": {
+                          "description": "Membership records received",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "music_leader": {
+                          "description": "Music leader, if stated",
+                          "type": "string"
+                        },
+                        "notes": {
+                          "description": "Other program details",
+                          "type": "string"
+                        },
+                        "opening_hymn": {
+                          "description": "Opening hymn",
+                          "properties": {
+                            "number": {
+                              "description": "Hymn number, if stated",
+                              "type": "string"
+                            },
+                            "title": {
+                              "description": "Hymn or musical number name",
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "ordinances": {
+                          "description": "Ordinances and recognitions",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "organist": {
+                          "description": "Who accompanies on the organ",
+                          "type": "string"
+                        },
+                        "presiding": {
+                          "description": "Who presides over the meeting",
+                          "type": "string"
+                        },
+                        "releases": {
+                          "description": "People released and their callings",
+                          "items": {
+                            "properties": {
+                              "calling": {
+                                "description": "Calling or position",
+                                "type": "string"
+                              },
+                              "name": {
+                                "description": "Person's full name",
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "sacrament_hymn": {
+                          "description": "Sacrament hymn",
+                          "properties": {
+                            "number": {
+                              "description": "Hymn number, if stated",
+                              "type": "string"
+                            },
+                            "title": {
+                              "description": "Hymn or musical number name",
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "speakers": {
+                          "description": "Speakers in speaking order",
+                          "items": {
+                            "properties": {
+                              "name": {
+                                "description": "Speaker's full name",
+                                "type": "string"
+                              },
+                              "topic": {
+                                "description": "Topic or subject, if stated",
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "stake_business": {
+                          "description": "Stake business details",
+                          "type": "string"
+                        },
+                        "sustainings": {
+                          "description": "People to be sustained and their callings",
+                          "items": {
+                            "properties": {
+                              "calling": {
+                                "description": "Calling or position",
+                                "type": "string"
+                              },
+                              "name": {
+                                "description": "Person's full name",
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "visiting_authorities": {
+                          "description": "Visiting authorities",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "file": {
+                      "description": "Path of the markdown file that was written",
+                      "type": "string"
+                    },
+                    "message": {
+                      "description": "Human-readable result summary",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "created",
+                    "date",
+                    "extracted",
+                    "file",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "created": {
+                      "description": "True when the file was created from the template",
+                      "type": "boolean"
+                    },
+                    "date": {
+                      "description": "Meeting date from the request",
+                      "type": "string"
+                    },
+                    "extracted": {
+                      "description": "Structured details extracted by the agent",
+                      "properties": {
+                        "announcements": {
+                          "description": "Announcements",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "benediction": {
+                          "description": "Person offering the closing prayer",
+                          "type": "string"
+                        },
+                        "closing_hymn": {
+                          "description": "Closing hymn",
+                          "properties": {
+                            "number": {
+                              "description": "Hymn number, if stated",
+                              "type": "string"
+                            },
+                            "title": {
+                              "description": "Hymn or musical number name",
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "conducting": {
+                          "description": "Who conducts the meeting",
+                          "type": "string"
+                        },
+                        "date": {
+                          "description": "Meeting date in YYYY-MM-DD form",
+                          "type": "string"
+                        },
+                        "intermediate_item": {
+                          "description": "Intermediate hymn or musical number",
+                          "type": "string"
+                        },
+                        "invocation": {
+                          "description": "Person offering the opening prayer",
+                          "type": "string"
+                        },
+                        "meeting_type": {
+                          "description": "regular or fast_testimony",
+                          "type": "string"
+                        },
+                        "membership_records": {
+                          "description": "Membership records received",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "music_leader": {
+                          "description": "Music leader, if stated",
+                          "type": "string"
+                        },
+                        "notes": {
+                          "description": "Other program details",
+                          "type": "string"
+                        },
+                        "opening_hymn": {
+                          "description": "Opening hymn",
+                          "properties": {
+                            "number": {
+                              "description": "Hymn number, if stated",
+                              "type": "string"
+                            },
+                            "title": {
+                              "description": "Hymn or musical number name",
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "ordinances": {
+                          "description": "Ordinances and recognitions",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "organist": {
+                          "description": "Who accompanies on the organ",
+                          "type": "string"
+                        },
+                        "presiding": {
+                          "description": "Who presides over the meeting",
+                          "type": "string"
+                        },
+                        "releases": {
+                          "description": "People released and their callings",
+                          "items": {
+                            "properties": {
+                              "calling": {
+                                "description": "Calling or position",
+                                "type": "string"
+                              },
+                              "name": {
+                                "description": "Person's full name",
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "sacrament_hymn": {
+                          "description": "Sacrament hymn",
+                          "properties": {
+                            "number": {
+                              "description": "Hymn number, if stated",
+                              "type": "string"
+                            },
+                            "title": {
+                              "description": "Hymn or musical number name",
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "speakers": {
+                          "description": "Speakers in speaking order",
+                          "items": {
+                            "properties": {
+                              "name": {
+                                "description": "Speaker's full name",
+                                "type": "string"
+                              },
+                              "topic": {
+                                "description": "Topic or subject, if stated",
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "stake_business": {
+                          "description": "Stake business details",
+                          "type": "string"
+                        },
+                        "sustainings": {
+                          "description": "People to be sustained and their callings",
+                          "items": {
+                            "properties": {
+                              "calling": {
+                                "description": "Calling or position",
+                                "type": "string"
+                              },
+                              "name": {
+                                "description": "Person's full name",
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "visiting_authorities": {
+                          "description": "Visiting authorities",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "file": {
+                      "description": "Path of the markdown file that was written",
+                      "type": "string"
+                    },
+                    "message": {
+                      "description": "Human-readable result summary",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "created",
+                    "date",
+                    "extracted",
+                    "file",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Program file created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "description": "Human-readable error message",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "description": "Human-readable error message",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "description": "Human-readable error message",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Create or update a program"
+      }
+    },
+    "/api/programs/{date}": {
+      "get": {
+        "description": "Returns the current markdown agenda for the given date.",
+        "operationId": "getProgram",
+        "parameters": [
+          {
+            "description": "Meeting date in YYYY-MM-DD form",
+            "example": "2026-12-27",
+            "in": "path",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "date": {
+                      "description": "Meeting date from the URL",
+                      "type": "string"
+                    },
+                    "file": {
+                      "description": "Path of the markdown file",
+                      "type": "string"
+                    },
+                    "markdown": {
+                      "description": "Current markdown agenda for the date",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "file",
+                    "markdown"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "description": "Human-readable error message",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "description": "Human-readable error message",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "description": "Human-readable error message",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Read a program"
+      }
+    },
+    "/docs": {
+      "get": {
+        "description": "Swagger UI rendered from /docs/openapi.json.",
+        "operationId": "docsUI",
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "Interactive API documentation"
+      }
+    },
+    "/docs/openapi.json": {
+      "get": {
+        "description": "OpenAPI 3.0 document generated at request time from the routes and Go types in this application.",
+        "operationId": "openapiJSON",
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "OpenAPI specification"
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ]
+}
