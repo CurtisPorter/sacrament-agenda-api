@@ -2,6 +2,7 @@
 package program
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -11,6 +12,36 @@ import (
 type Hymn struct {
 	Title  string `json:"title,omitempty" doc:"Hymn or musical number name"`
 	Number string `json:"number,omitempty" doc:"Hymn number, if stated"`
+}
+
+// UnmarshalJSON accepts either the structured hymn object or a plain string.
+// Some models return "" for an unknown hymn; treat that as empty.
+func (h *Hymn) UnmarshalJSON(data []byte) error {
+	s := strings.TrimSpace(string(data))
+	if s == "" || s == "null" || s == `""` {
+		*h = Hymn{}
+		return nil
+	}
+	if len(s) > 0 && s[0] == '"' {
+		var title string
+		if err := json.Unmarshal(data, &title); err != nil {
+			return err
+		}
+		title = strings.TrimSpace(title)
+		if placeholderRe.MatchString(title) {
+			title = ""
+		}
+		h.Title = title
+		h.Number = ""
+		return nil
+	}
+	type alias Hymn
+	var a alias
+	if err := json.Unmarshal(data, &a); err != nil {
+		return err
+	}
+	*h = Hymn(a)
+	return nil
 }
 
 // ProgramItem is one element in the ordered program after the sacrament and

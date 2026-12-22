@@ -1,6 +1,7 @@
 package program
 
 import (
+	"encoding/json"
 	"os"
 	"strings"
 	"testing"
@@ -210,4 +211,25 @@ func TestValidateDate(t *testing.T) {
 			t.Errorf("ValidateDate(%q) unexpectedly succeeded", bad)
 		}
 	}
+}
+
+func TestHymnUnmarshalAcceptsString(t *testing.T) {
+	var p Program
+	err := jsonUnmarshal([]byte(`{"opening_hymn":"","sacrament_hymn":"Amazing Grace","closing_hymn":{"title":"God Be with You","number":"152"}}`), &p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.OpeningHymn != (Hymn{}) {
+		t.Errorf("opening hymn = %+v", p.OpeningHymn)
+	}
+	if p.SacramentHymn.Title != "Amazing Grace" || p.SacramentHymn.Number != "" {
+		t.Errorf("sacrament hymn = %+v", p.SacramentHymn)
+	}
+	if p.ClosingHymn.Title != "God Be with You" || p.ClosingHymn.Number != "152" {
+		t.Errorf("closing hymn = %+v", p.ClosingHymn)
+	}
+}
+
+func jsonUnmarshal(b []byte, v any) error {
+	return json.Unmarshal(b, v)
 }
