@@ -27,7 +27,7 @@ func TestExtractUsesToolCallAndSendsHeaders(t *testing.T) {
 			t.Error(err)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `{"choices":[{"message":{"tool_calls":[{"function":{"name":"record_sacrament_program","arguments":"{\"presiding\":\"Bishop Reed\",\"speakers\":[{\"name\":\"Ann Lee\",\"topic\":\"Faith\"}],\"opening_hymn\":{\"title\":\"Amazing Grace\",\"number\":\"23\"}}"}}]}}]}`)
+		_, _ = io.WriteString(w, `{"choices":[{"message":{"tool_calls":[{"function":{"name":"record_sacrament_program","arguments":"{\"presiding\":\"Bishop Reed\",\"sequence\":[{\"kind\":\"speaker\",\"name\":\"Ann Lee\",\"topic\":\"Faith\"},{\"kind\":\"intermediate_item\",\"title\":\"Amazing Grace\",\"number\":\"23\"}],\"opening_hymn\":{\"title\":\"Amazing Grace\",\"number\":\"23\"}}"}}]}}]}`)
 	}))
 	defer srv.Close()
 
@@ -37,7 +37,7 @@ func TestExtractUsesToolCallAndSendsHeaders(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if p.Date != "2026-12-27" || p.Presiding != "Bishop Reed" || p.Speakers[0].Name != "Ann Lee" || p.OpeningHymn.Number != "23" {
+	if p.Date != "2026-12-27" || p.Presiding != "Bishop Reed" || len(p.Sequence) != 2 || p.Sequence[0].Name != "Ann Lee" || p.OpeningHymn.Number != "23" {
 		t.Errorf("unexpected program: %+v", p)
 	}
 

@@ -80,6 +80,7 @@ type endpoint struct {
 	ErrorStatuses       []int
 	Parameters          []parameter
 	Example             any
+	Secured             bool
 }
 
 var endpoints = []endpoint{
@@ -93,7 +94,8 @@ var endpoints = []endpoint{
 		Request:         createRequest{},
 		Response:        createResponse{},
 		SuccessStatuses: []int{http.StatusCreated, http.StatusOK},
-		ErrorStatuses:   []int{http.StatusBadRequest, http.StatusInternalServerError, http.StatusBadGateway},
+		ErrorStatuses:   []int{http.StatusBadRequest, http.StatusUnauthorized, http.StatusInternalServerError, http.StatusBadGateway},
+		Secured:         true,
 		Example: createRequest{
 			Date: "2026-12-27",
 			Text: "Bishop Alan Reed presides. Ann Lee speaks on faith. Opening hymn: Amazing Grace, number 23. Bishop Reed gives the benediction.",
@@ -111,7 +113,8 @@ var endpoints = []endpoint{
 		Handler:         "program.get",
 		Response:        getResponse{},
 		SuccessStatuses: []int{http.StatusOK},
-		ErrorStatuses:   []int{http.StatusBadRequest, http.StatusNotFound, http.StatusInternalServerError},
+		ErrorStatuses:   []int{http.StatusBadRequest, http.StatusUnauthorized, http.StatusNotFound, http.StatusInternalServerError},
+		Secured:         true,
 		Parameters: []parameter{{
 			Name:        "date",
 			In:          "path",

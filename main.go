@@ -31,7 +31,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	extractor := agent.New(cfg.APIKey, cfg.BaseURL, cfg.Model, cfg.SiteURL, cfg.AppName, cfg.Timeout)
+	extractor := agent.New(cfg.OpenRouterKey, cfg.BaseURL, cfg.Model, cfg.SiteURL, cfg.AppName, cfg.Timeout)
 	handler := &api.Handler{Extractor: extractor, Store: store}
 
 	mux := http.NewServeMux()
@@ -39,7 +39,7 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           mux,
+		Handler:           api.RequireAPIKey(cfg.APIKey, mux),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

@@ -71,15 +71,7 @@ func Apply(doc string, p Program) string {
 	setHymn(&lines, hymnReByLabel["Closing Hymn"], p.ClosingHymn)
 
 	replaceBulletsUnder(&lines, "**Announcements:**", 1, cleanList(p.Announcements))
-	if len(p.Speakers) > 0 {
-		setBulletsUnder(&lines, "**Speaker(s):**", 1, speakerLines(p.Speakers[:min(2, len(p.Speakers))]))
-		remaining := speakerLines(p.Speakers[min(2, len(p.Speakers)):])
-		if len(remaining) == 0 {
-			remaining = []string{"_____________________________ ( ____________________ )"}
-		}
-		setBulletsUnder(&lines, "**Speaker(s):**", 2, remaining)
-	}
-	replaceBulletsUnder(&lines, "**Intermediate Hymn or Special Musical Number", 1, cleanList([]string{p.IntermediateItem}))
+	applySequence(&lines, p.Sequence)
 
 	replaceTableRows(&lines, "### Sustainings", callingRows(p.Sustainings, false))
 	replaceTableRows(&lines, "### Releases", callingRows(p.Releases, true))
@@ -113,21 +105,87 @@ func cleanList(in []string) []string {
 	return out
 }
 
-func speakerLines(speakers []Speaker) []string {
-	out := make([]string, 0, len(speakers))
-	for _, s := range speakers {
-		name := cleanInline(s.Name)
-		topic := cleanInline(s.Topic)
-		if name == "" && topic == "" {
-			continue
-		}
-		if topic == "" {
-			out = append(out, name)
-		} else {
-			out = append(out, name+" ( "+topic+" )")
+// applySequence renders the ordered program section (speakers and musical
+// items) into the template. The template has two "**Speaker(s):**" blocks with
+// an intermediate-item slot between them, so we map the sequence onto that
+// structure: speakers before the first intermediate item go in the first block,
+// the intermediate item fills the middle slot, and remaining items (speakers or
+// additional musical items) go in the trailing block.
+func applySequence(lines *[]string, sequence []ProgramItem) {
+	if len(sequence) == 0 {
+		return
+	}
+
+	var before []string
+	var intermediate string
+	var after []string
+	intermediateSeen := false
+
+	for _, item := range sequence {
+		switch strings.ToLower(strings.TrimSpace(item.Kind)) {
+		case "speaker", "speakers", "":
+			line := speakerLine(item.Name, item.Topic)
+			if line == "" {
+				continue
+			}
+			if intermediateSeen {
+				after = append(after, line)
+			} else {
+				before = append(before, line)
+			}
+		case "intermediate_item", "intermediate", "hymn", "musical_number", "musical item", "musical":
+			title := cleanInline(item.Title)
+			if title == "" {
+				title = cleanInline(item.Name)
+			}
+			if title == "" {
+				continue
+			}
+			if num := cleanInline(item.Number); num != "" {
+				title += " (" + num + ")"
+			}
+			if !intermediateSeen {
+				intermediate = title
+				intermediateSeen = true
+			} else {
+				// Template only has one intermediate slot; keep extra musical
+				// items in order in the trailing section.
+				after = append(after, title)
+			}
 		}
 	}
-	return out
+
+	// Sequence is the source of truth for this section; always normalize all
+	// three template slots so stale content from a previous render is cleared.
+	setBulletsUnder(lines, "**Speaker(s):**", 1, beforeOrPlaceholder(before))
+	if intermediate != "" {
+		setBulletsUnder(lines, "**Intermediate Hymn or Special Musical Number", 1, []string{intermediate})
+	} else {
+		setBulletsUnder(lines, "**Intermediate Hymn or Special Musical Number", 1, []string{"_____________________________________________________"})
+	}
+	setBulletsUnder(lines, "**Speaker(s):**", 2, beforeOrPlaceholder(after))
+}
+
+func speakerLine(name, topic string) string {
+	name = cleanInline(name)
+	topic = cleanInline(topic)
+	if name == "" && topic == "" {
+		return ""
+	}
+	if topic == "" {
+		return name
+	}
+	if name == "" {
+		return topic
+	}
+	return name + " ( " + topic + " )"
+}
+
+func beforeOrPlaceholder(items []string) []string {
+	if len(items) == 0 {
+		return []string{"_____________________________ ( ____________________ )"}
+	}
+	return items
 }
 
 func callingRows(cs []Calling, released bool) []string {

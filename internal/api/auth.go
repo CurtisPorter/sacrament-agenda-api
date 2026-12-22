@@ -7,10 +7,10 @@ import (
 )
 
 // RequireAPIKey returns middleware that requires a matching X-API-Key header
-// (or a Bearer token) for all routes except the health check.
+// (or a Bearer token) for all routes except the health check and API docs.
 func RequireAPIKey(key string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/healthz" {
+		if isPublicPath(r.URL.Path) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -21,6 +21,15 @@ func RequireAPIKey(key string, next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func isPublicPath(path string) bool {
+	switch path {
+	case "/api/healthz", "/docs", specURL:
+		return true
+	default:
+		return false
+	}
 }
 
 func apiKeyMatches(r *http.Request, want string) bool {

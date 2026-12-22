@@ -1,6 +1,16 @@
 {
+  "components": {
+    "securitySchemes": {
+      "ApiKeyAuth": {
+        "description": "API key configured in the server's API_KEY environment variable.",
+        "in": "header",
+        "name": "X-API-Key",
+        "type": "apiKey"
+      }
+    }
+  },
   "info": {
-    "description": "Fills dated sacrament meeting agendas from free-form text using an OpenRouter agent. The specification is generated from the running application's routes and Go types.",
+    "description": "Fills dated sacrament meeting agendas from free-form text using an OpenRouter agent. The specification is generated from the running application's routes and Go types. All routes except /api/healthz and the documentation endpoints require an X-API-Key header.",
     "title": "Sacrament Program API",
     "version": "1.0.0"
   },
@@ -125,10 +135,6 @@
                           "description": "Meeting date in YYYY-MM-DD form",
                           "type": "string"
                         },
-                        "intermediate_item": {
-                          "description": "Intermediate hymn or musical number",
-                          "type": "string"
-                        },
                         "invocation": {
                           "description": "Person offering the opening prayer",
                           "type": "string"
@@ -212,19 +218,34 @@
                           },
                           "type": "object"
                         },
-                        "speakers": {
-                          "description": "Speakers in speaking order",
+                        "sequence": {
+                          "description": "Ordered program after the sacrament hymn and before the closing hymn: speakers and musical items in the exact order stated",
                           "items": {
                             "properties": {
+                              "kind": {
+                                "description": "speaker or intermediate_item",
+                                "type": "string"
+                              },
                               "name": {
-                                "description": "Speaker's full name",
+                                "description": "Speaker name (for kind=speaker)",
+                                "type": "string"
+                              },
+                              "number": {
+                                "description": "Hymn number, if stated",
+                                "type": "string"
+                              },
+                              "title": {
+                                "description": "Musical/intermediate item title (for kind=intermediate_item)",
                                 "type": "string"
                               },
                               "topic": {
-                                "description": "Topic or subject, if stated",
+                                "description": "Speaker topic or subject, if stated",
                                 "type": "string"
                               }
                             },
+                            "required": [
+                              "kind"
+                            ],
                             "type": "object"
                           },
                           "type": "array"
@@ -331,10 +352,6 @@
                           "description": "Meeting date in YYYY-MM-DD form",
                           "type": "string"
                         },
-                        "intermediate_item": {
-                          "description": "Intermediate hymn or musical number",
-                          "type": "string"
-                        },
                         "invocation": {
                           "description": "Person offering the opening prayer",
                           "type": "string"
@@ -418,19 +435,34 @@
                           },
                           "type": "object"
                         },
-                        "speakers": {
-                          "description": "Speakers in speaking order",
+                        "sequence": {
+                          "description": "Ordered program after the sacrament hymn and before the closing hymn: speakers and musical items in the exact order stated",
                           "items": {
                             "properties": {
+                              "kind": {
+                                "description": "speaker or intermediate_item",
+                                "type": "string"
+                              },
                               "name": {
-                                "description": "Speaker's full name",
+                                "description": "Speaker name (for kind=speaker)",
+                                "type": "string"
+                              },
+                              "number": {
+                                "description": "Hymn number, if stated",
+                                "type": "string"
+                              },
+                              "title": {
+                                "description": "Musical/intermediate item title (for kind=intermediate_item)",
                                 "type": "string"
                               },
                               "topic": {
-                                "description": "Topic or subject, if stated",
+                                "description": "Speaker topic or subject, if stated",
                                 "type": "string"
                               }
                             },
+                            "required": [
+                              "kind"
+                            ],
                             "type": "object"
                           },
                           "type": "array"
@@ -507,6 +539,25 @@
             },
             "description": "Bad Request"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "description": "Human-readable error message",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -546,6 +597,11 @@
             "description": "Bad Gateway"
           }
         },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
         "summary": "Create or update a program"
       }
     },
@@ -615,6 +671,25 @@
             },
             "description": "Bad Request"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "description": "Human-readable error message",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
           "404": {
             "content": {
               "application/json": {
@@ -654,6 +729,11 @@
             "description": "Internal Server Error"
           }
         },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
         "summary": "Read a program"
       }
     },

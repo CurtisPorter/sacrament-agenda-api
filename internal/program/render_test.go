@@ -42,12 +42,12 @@ func TestApplyFillsTemplate(t *testing.T) {
 		Ordinances:        []string{"Baby blessing: Sarah Smith"},
 		StakeBusiness:     "Stake presidency visit",
 		SacramentHymn:     Hymn{Title: "I Stand All Amazed", Number: "193"},
-		Speakers: []Speaker{
-			{Name: "Ann Lee", Topic: "Faith"},
-			{Name: "Sam Lee", Topic: "Service"},
-			{Name: "Ruth Hall"},
+		Sequence: []ProgramItem{
+			{Kind: "speaker", Name: "Ann Lee", Topic: "Faith"},
+			{Kind: "speaker", Name: "Sam Lee", Topic: "Service"},
+			{Kind: "intermediate_item", Title: "Primary children's song"},
+			{Kind: "speaker", Name: "Ruth Hall"},
 		},
-		IntermediateItem: "Primary children's song",
 		ClosingHymn:      Hymn{Title: "God Be with You Till We Meet Again", Number: "241"},
 		Benediction:      "Bishop Reed",
 		MeetingType:      "regular",
@@ -136,18 +136,65 @@ func TestApplyKeepsUnknownMeetingType(t *testing.T) {
 	}
 }
 
-func TestApplyClearsStaleSpeakersWhenListShrinks(t *testing.T) {
-	doc := Apply(loadTemplate(t), Program{Speakers: []Speaker{
-		{Name: "Speaker One"}, {Name: "Speaker Two"}, {Name: "Speaker Three"}, {Name: "Speaker Four"},
+func TestApplyUsesExplicitProgramSequence(t *testing.T) {
+	out := Apply(loadTemplate(t), Program{
+		Sequence: []ProgramItem{
+			{Kind: "speaker", Name: "Jerry"},
+			{Kind: "speaker", Name: "Fred"},
+			{Kind: "intermediate_item", Title: "Amazing Grace", Number: "23"},
+			{Kind: "speaker", Name: "Joe"},
+		},
+	})
+
+	jerry := strings.Index(out, "Jerry")
+	fred := strings.Index(out, "Fred")
+	intermediate := strings.Index(out, "**Intermediate Hymn or Special Musical Number")
+	joe := strings.Index(out, "Joe")
+	if jerry < 0 || fred < 0 || intermediate < 0 || joe < 0 {
+		t.Fatalf("missing sequence element: Jerry=%d Fred=%d intermediate=%d Joe=%d", jerry, fred, intermediate, joe)
+	}
+	if !(jerry < fred && fred < intermediate && intermediate < joe) {
+		t.Errorf("wrong order: Jerry=%d Fred=%d intermediate=%d Joe=%d", jerry, fred, intermediate, joe)
+	}
+	if !strings.Contains(out, "* Amazing Grace (23)") {
+		t.Error("intermediate item from sequence was not rendered")
+	}
+}
+
+func TestApplyAllowsMusicalItemWithoutSpeakersBefore(t *testing.T) {
+	out := Apply(loadTemplate(t), Program{
+		Sequence: []ProgramItem{
+			{Kind: "intermediate_item", Title: "Choir Number"},
+			{Kind: "speaker", Name: "Joe"},
+		},
+	})
+
+	intermediate := strings.Index(out, "Choir Number")
+	joe := strings.Index(out, "Joe")
+	if intermediate < 0 || joe < 0 {
+		t.Fatalf("missing elements: intermediate=%d Joe=%d", intermediate, joe)
+	}
+	if intermediate >= joe {
+		t.Errorf("musical item should appear before Joe: intermediate=%d Joe=%d", intermediate, joe)
+	}
+}
+
+func TestApplyClearsStaleSequenceWhenListShrinks(t *testing.T) {
+	doc := Apply(loadTemplate(t), Program{Sequence: []ProgramItem{
+		{Kind: "speaker", Name: "Speaker One"},
+		{Kind: "speaker", Name: "Speaker Two"},
+		{Kind: "intermediate_item", Title: "Old Song"},
+		{Kind: "speaker", Name: "Speaker Three"},
+		{Kind: "speaker", Name: "Speaker Four"},
 	}})
-	out := Apply(doc, Program{Speakers: []Speaker{{Name: "Only Speaker"}}})
+	out := Apply(doc, Program{Sequence: []ProgramItem{{Kind: "speaker", Name: "Only Speaker"}}})
 
 	if !strings.Contains(out, "Only Speaker") {
 		t.Error("new speaker missing")
 	}
-	for _, stale := range []string{"Speaker One", "Speaker Two", "Speaker Three", "Speaker Four"} {
+	for _, stale := range []string{"Speaker One", "Speaker Two", "Speaker Three", "Speaker Four", "Old Song"} {
 		if strings.Contains(out, stale) {
-			t.Errorf("stale speaker %q was not cleared", stale)
+			t.Errorf("stale sequence item %q was not cleared", stale)
 		}
 	}
 }

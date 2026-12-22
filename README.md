@@ -10,6 +10,7 @@ only the details supplied in the new request are updated; everything else is pre
 ## Running
 
 ```bash
+export API_KEY="your-secret-key"
 export OPENROUTER_API_KEY="sk-or-..."
 go run .
 ```
@@ -20,6 +21,7 @@ The API listens on `:8080` by default.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
+| `API_KEY` | required | Shared secret clients must send as `X-API-Key` (or `Authorization: Bearer ...`) |
 | `OPENROUTER_API_KEY` | required | OpenRouter API key |
 | `OPENROUTER_MODEL` | `openai/gpt-4o-mini` | Model used for extraction (tool calling required) |
 | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | OpenAI-compatible endpoint |
@@ -35,7 +37,31 @@ The API listens on `:8080` by default.
 > `OPENROUTER_MODEL=big-pickle` if it becomes available, or point
 > `OPENROUTER_BASE_URL`/`OPENROUTER_API_KEY` at an endpoint that serves it.
 
+## Docker
+
+```bash
+cp .env.example .env      # set API_KEY and OPENROUTER_API_KEY
+docker compose up -d --build
+```
+
+The API and docs are then at `http://localhost:8080` and
+`http://localhost:8080/docs`.
+
+- Dated markdown files persist in the host's `./data` directory.
+- The template is mounted read-only from the host, so you can edit it without rebuilding.
+- `HOST_PORT` changes the published port. The container runs as `UID`/`GID` (default
+  `1000`) and its entrypoint fixes ownership of `./data` before dropping privileges, so
+  a Docker-created `./data` directory is writable. Set `UID`/`GID` in `.env` and rebuild
+  if your host user differs.
+- `.env` is excluded from the image and used only for Compose variable interpolation.
+
 ## API
+
+All endpoints except `GET /api/healthz` require:
+
+```
+X-API-Key: <your API_KEY>
+```
 
 ### `POST /api/programs`
 
@@ -74,12 +100,12 @@ Returns the current markdown for that date, or `404` if none exists.
 
 ### `GET /api/healthz`
 
-Returns `{"status":"ok"}`.
+Returns `{"status":"ok"}` (no API key required).
 
 ## API documentation
 
-- `GET /docs` — interactive Swagger UI for the API.
-- `GET /docs/openapi.json` — the OpenAPI 3.0 specification as JSON (also available from
+- `GET /docs` — interactive Swagger UI for the API (no API key required).
+- `GET /docs/openapi.json` — the OpenAPI 3.0 specification as JSON, no API key required (also available from
   `/docs` with `Accept: application/json` or `?format=json`).
 
 The specification is generated **at request time** from the same endpoint table and Go
@@ -106,7 +132,7 @@ go generate ./...   # or: make generate
 | Opening / closing prayers | **Invocation**, **Benediction** |
 | Organ accompaniment, music leader | **Organist**, **Music Leader** |
 | Hymns and musical numbers | Opening / Sacrament / Closing Hymn, intermediate item |
-| Speakers | Regular Program speaker lists (first two, then remaining) |
+| Program sequence | Ordered program after the sacrament hymn and before the closing hymn. The agent fills `sequence` with one item per element in order — e.g. "first Jerry, then Fred, then the intermediate hymn, then Joe" renders Jerry, Fred, hymn, Joe. Each item is either a `speaker` (`name`, optional `topic`) or an `intermediate_item` (`title`, optional `number`). |
 | Ward business | Announcements, Sustainings, Releases, Membership Records, Ordinances |
 | Stake business | **Stake Business** |
 | Visiting authorities | **Visiting Authorities** |
@@ -114,6 +140,19 @@ go generate ./...   # or: make generate
 
 The model is forced to call a `record_sacrament_program` tool whose JSON schema mirrors
 the fields above. Empty fields are treated as "not provided".
+
+For ordered input, the extracted `sequence` looks like this:
+
+```json
+"sequence": [
+  { "kind": "speaker", "name": "Jerry" },
+  { "kind": "speaker", "name": "Fred" },
+  { "kind": "intermediate_item", "title": "Amazing Grace", "number": "23" },
+  { "kind": "speaker", "name": "Joe" }
+]
+```
+
+`sequence` is the single source of truth for the speaker/musical-item portion of the program (no separate `speakers` or `intermediate_item` fields).
 
 ## Update behavior
 

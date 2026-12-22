@@ -3,9 +3,57 @@ package api
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
+
+func TestAPIKeyRequired(t *testing.T) {
+	h, _ := newTestHandler(t)
+	mux := http.NewServeMux()
+	Register(mux, h)
+	wrapped := RequireAPIKey("secret", mux)
+
+	// Public routes should be accessible without a key.
+	for _, path := range []string{"/api/healthz", "/docs", "/docs/openapi.json"} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		rec := httptest.NewRecorder()
+		wrapped.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s should be public, got %d", path, rec.Code)
+		}
+	}
+
+	// API routes require a valid key.
+	for _, tc := range []struct {
+		name string
+		key  string
+	}{
+		{name: "missing key", key: ""},
+		{name: "wrong key", key: "wrong"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/api/programs/2026-12-27", nil)
+			if tc.key != "" {
+				req.Header.Set("X-API-Key", tc.key)
+			}
+			rec := httptest.NewRecorder()
+			wrapped.ServeHTTP(rec, req)
+			if rec.Code != http.StatusUnauthorized {
+				t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
+			}
+		})
+	}
+
+	// A valid key allows access to protected routes.
+	req := httptest.NewRequest(http.MethodGet, "/api/programs/2026-12-27", nil)
+	req.Header.Set("X-API-Key", "secret")
+	rec := httptest.NewRecorder()
+	wrapped.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("authorized request status = %d, want %d (not found, but authed)", rec.Code, http.StatusNotFound)
+	}
+}
 
 func TestSpecReflectsRoutesAndTypes(t *testing.T) {
 	spec := Spec()
@@ -44,8 +92,8 @@ func TestSpecReflectsRoutesAndTypes(t *testing.T) {
 
 	responseSchema := create["responses"].(map[string]any)["201"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)
 	extracted := responseSchema["properties"].(map[string]any)["extracted"].(map[string]any)
-	if _, ok := extracted["properties"].(map[string]any)["speakers"]; !ok {
-		t.Error("extracted schema missing speakers")
+	if _, ok := extracted["properties"].(map[string]any)["sequence"]; !ok {
+		t.Error("extracted schema missing sequence")
 	}
 }
 
@@ -53,8 +101,16 @@ func TestDocsEndpoints(t *testing.T) {
 	h, _ := newTestHandler(t)
 	mux := http.NewServeMux()
 	Register(mux, h)
+	wrapped := RequireAPIKey("secret", mux)
 
-	rec := doRequest(t, mux, http.MethodGet, "/docs", "")
+	get := func(path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		rec := httptest.NewRecorder()
+		wrapped.ServeHTTP(rec, req)
+		return rec
+	}
+
+	rec := get("/docs")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("/docs = %d", rec.Code)
 	}
@@ -65,12 +121,12 @@ func TestDocsEndpoints(t *testing.T) {
 		t.Errorf("Cache-Control = %q", got)
 	}
 
-	rec = doRequest(t, mux, http.MethodGet, "/docs?format=json", "")
+	rec = get("/docs?format=json")
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Content-Type"), "application/json") {
 		t.Errorf("/docs?format=json = %d, content type %q", rec.Code, rec.Header().Get("Content-Type"))
 	}
 
-	rec = doRequest(t, mux, http.MethodGet, "/docs/openapi.json", "")
+	rec = get("/docs/openapi.json")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("/docs/openapi.json = %d", rec.Code)
 	}

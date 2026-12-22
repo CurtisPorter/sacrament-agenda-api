@@ -78,6 +78,9 @@ func Spec() map[string]any {
 			}
 		}
 		op["responses"] = responses
+		if ep.Secured {
+			op["security"] = []any{map[string]any{"ApiKeyAuth": []any{}}}
+		}
 
 		pathItem, ok := paths[ep.Path].(map[string]any)
 		if !ok {
@@ -92,10 +95,20 @@ func Spec() map[string]any {
 		"info": map[string]any{
 			"title":       "Sacrament Program API",
 			"version":     "1.0.0",
-			"description": "Fills dated sacrament meeting agendas from free-form text using an OpenRouter agent. The specification is generated from the running application's routes and Go types.",
+			"description": "Fills dated sacrament meeting agendas from free-form text using an OpenRouter agent. The specification is generated from the running application's routes and Go types. All routes except /api/healthz and the documentation endpoints require an X-API-Key header.",
 		},
 		"servers": []any{map[string]any{"url": "/"}},
-		"paths":   paths,
+		"components": map[string]any{
+			"securitySchemes": map[string]any{
+				"ApiKeyAuth": map[string]any{
+					"type":        "apiKey",
+					"in":          "header",
+					"name":        "X-API-Key",
+					"description": "API key configured in the server's API_KEY environment variable.",
+				},
+			},
+		},
+		"paths": paths,
 	}
 }
 

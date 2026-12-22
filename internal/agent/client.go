@@ -25,9 +25,11 @@ Return the information by calling the ` + toolName + ` tool. Rules:
 - Use empty strings / empty arrays for details that are not stated. Do not copy placeholder underscores.
 - "Invocation" means the opening prayer and "Benediction" means the closing prayer.
 - "Organist" is the person accompanying on the organ; "music_leader" is the music leader if one is named.
-- Put specialized musical numbers, choir items or intermediate hymns in "intermediate_item".
 - For hymns, separate the hymn name/title from its number when both are given.
-- For speakers, preserve their order and put any topic or subject in "topic".
+- The program after the sacrament hymn and before the closing hymn is represented by "sequence" only. Put speakers and musical/intermediate items in "sequence" in the exact order they occur.
+- For a speaker, use kind "speaker" with "name" and optional "topic".
+- For an intermediate hymn or musical number, use kind "intermediate_item" with "title" and optional "number".
+- Do not use separate speaker/intermediate fields; "sequence" is the single source of truth for that section.
 - For sustainings and releases, pair each person's name with their calling. For releases, give the calling without a leading "from".
 - "membership_records" are names of people whose membership records were received; "ordinances" are blessings, baptisms, confirmations or recognitions with enough detail to identify them.
 - Set "meeting_type" to "fast_testimony" if the notes describe a fast and testimony meeting, otherwise "regular" for a normal speaker program. Leave it empty if unclear.
@@ -285,18 +287,21 @@ func schema() map[string]any {
 			"membership_records":   arr(str("Name"), "Membership records received"),
 			"ordinances":           arr(str("Name and ordinance details"), "Ordinances and recognitions"),
 			"stake_business":       str("Stake business details"),
-			"sacrament_hymn":       hymn(),
-			"speakers": arr(map[string]any{
+			"sacrament_hymn": hymn(),
+			"sequence": arr(map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"name":  str("Speaker's full name"),
-					"topic": str("Topic or subject, if stated"),
+					"kind":   map[string]any{"type": "string", "enum": []string{"speaker", "intermediate_item"}, "description": "speaker or intermediate_item"},
+					"name":   str("Speaker name when kind is speaker"),
+					"topic":  str("Speaker topic, if stated"),
+					"title":  str("Intermediate item title when kind is intermediate_item"),
+					"number": str("Hymn number, if stated"),
 				},
+				"required":             []string{"kind"},
 				"additionalProperties": false,
-			}, "Speakers in the order they speak"),
-			"intermediate_item": str("Intermediate hymn or special musical number"),
-			"closing_hymn":      hymn(),
-			"benediction":       str("Person offering the closing prayer / benediction"),
+			}, "Ordered program after sacrament and before closing hymn: speakers and musical items in exact order"),
+			"closing_hymn": hymn(),
+			"benediction":  str("Person offering the closing prayer / benediction"),
 			"meeting_type": map[string]any{
 				"type":        "string",
 				"description": "regular or fast_testimony",
