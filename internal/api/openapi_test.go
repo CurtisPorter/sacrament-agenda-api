@@ -79,8 +79,8 @@ func TestSpecReflectsRoutesAndTypes(t *testing.T) {
 	create := paths["/api/programs"].(map[string]any)["post"].(map[string]any)
 	requestSchema := create["requestBody"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)
 	required, _ := requestSchema["required"].([]string)
-	if len(required) != 1 || required[0] != "date" {
-		t.Errorf("required request fields = %v, want [date]", required)
+	if len(required) != 0 {
+		t.Errorf("required request fields = %v, want none (date is optional)", required)
 	}
 	props := requestSchema["properties"].(map[string]any)
 	if _, ok := props["text"]; !ok {

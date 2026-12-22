@@ -32,14 +32,20 @@ func main() {
 	}
 
 	extractor := agent.New(cfg.OpenRouterKey, cfg.BaseURL, cfg.Model, cfg.SiteURL, cfg.AppName, cfg.Timeout)
+	extractor.Debug = cfg.Debug
 	handler := &api.Handler{Extractor: extractor, Store: store}
 
 	mux := http.NewServeMux()
 	api.Register(mux, handler)
 
+	var root http.Handler = api.RequireAPIKey(cfg.APIKey, mux)
+	if cfg.Debug {
+		root = api.DebugRequestLogger(cfg.APIKey, root)
+	}
+
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           api.RequireAPIKey(cfg.APIKey, mux),
+		Handler:           root,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

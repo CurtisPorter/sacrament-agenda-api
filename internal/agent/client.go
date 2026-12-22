@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"sort"
 	"strings"
@@ -35,7 +36,7 @@ Return the information by calling the ` + toolName + ` tool. Rules:
 - For hymns, separate the hymn name/title from its number when both are given.
 - The program after the sacrament hymn and before the closing hymn is represented by "sequence" only. Put speakers and musical/intermediate items in "sequence" in the exact order they occur.
 - For a speaker, use kind "speaker" with "name" and optional "topic".
-- For an intermediate hymn or musical number, use kind "intermediate_item" with "title" and optional "number". Always include the intermediate hymn/musical number as an item in "sequence" (never omit it) so speakers before/after it are ordered unambiguously. If the notes say there is an intermediate hymn/musical number but do not name it, still emit {"kind":"intermediate_item"} with empty "title" and "number" in its stated position rather than omitting it or inventing a name.
+- For an intermediate hymn or musical number (including a line labeled "Intermediate:"), use kind "intermediate_item" with "title" and optional "number". Always include the intermediate hymn/musical number as an item in "sequence" (never omit it) so speakers before/after it are ordered unambiguously. If the notes say there is an intermediate hymn/musical number but do not name it, still emit {"kind":"intermediate_item"} with empty "title" and "number" in its stated position rather than omitting it or inventing a name.
 - Do not use separate speaker/intermediate fields; "sequence" is the single source of truth for that section.
 - If a current saved program JSON is provided, treat this as an update/patch: keep existing values unless the notes clearly change or add to them. When you change the sequence, return the complete final sequence in order (including existing items that remain, including any intermediate hymn). If the notes only add a new speaker/item and do not specify full order, include it in the appropriate position in the full sequence.
 - For sustainings and releases, pair each person's name with their calling. For releases, give the calling without a leading "from".
@@ -62,6 +63,9 @@ type Client struct {
 	Model   string
 	SiteURL string
 	AppName string
+
+	// Debug logs the full outgoing request payload with the API key masked.
+	Debug bool
 
 	HTTP *http.Client
 }
@@ -121,6 +125,17 @@ func (c *Client) Extract(ctx context.Context, date, text string, parts map[strin
 	}
 	if c.AppName != "" {
 		req.Header.Set("X-Title", c.AppName)
+	}
+
+	if c.Debug {
+		headers := req.Header.Clone()
+		if headers.Get("Authorization") != "" {
+			headers.Set("Authorization", "Bearer [REDACTED]")
+		}
+		if headers.Get("X-API-Key") != "" {
+			headers.Set("X-API-Key", "[REDACTED]")
+		}
+		log.Printf("debug: openrouter request %s %s headers=%v body=%s", req.Method, req.URL.String(), headers, redactSecret(string(encoded), c.APIKey))
 	}
 
 	resp, err := c.HTTP.Do(req)
@@ -222,6 +237,13 @@ func tagged(name, content string) string {
 func escapeTags(s string) string {
 	s = strings.ReplaceAll(s, "<", "&lt;")
 	return strings.ReplaceAll(s, ">", "&gt;")
+}
+
+func redactSecret(s, secret string) string {
+	if secret == "" {
+		return s
+	}
+	return strings.ReplaceAll(s, secret, "[REDACTED]")
 }
 
 func rawArguments(raw json.RawMessage) string {

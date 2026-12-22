@@ -20,6 +20,7 @@ services:
       OPENROUTER_TIMEOUT: "${OPENROUTER_TIMEOUT:-60s}"
       OPENROUTER_SITE_URL: "${OPENROUTER_SITE_URL:-}"
       OPENROUTER_APP_NAME: "${OPENROUTER_APP_NAME:-}"
+      DEBUG: "${DEBUG:-false}"
     volumes:
       - ./data:/app/data
       - ./sacrament_meeting_agenda_template.md:/app/sacrament_meeting_agenda_template.md:ro

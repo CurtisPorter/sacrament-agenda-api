@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"time"
 
 	"sacrament-program/internal/agent"
 	"sacrament-program/internal/program"
@@ -24,16 +25,18 @@ type Extractor interface {
 type Handler struct {
 	Extractor Extractor
 	Store     *program.Store
+	// Now returns the current time. It is optional and defaults to time.Now.
+	Now func() time.Time
 }
 
 type createRequest struct {
-	Date  string            `json:"date" doc:"Meeting date in YYYY-MM-DD form; determines the markdown filename"`
+	Date  string            `json:"date,omitempty" doc:"Meeting date in YYYY-MM-DD form; when omitted, extracted from the text or defaulted to the nearest upcoming Sunday"`
 	Text  string            `json:"text,omitempty" doc:"Free-form notes about the meeting"`
 	Parts map[string]string `json:"parts,omitempty" doc:"Optional labeled snippets of free-form notes"`
 }
 
 type createResponse struct {
-	Date      string          `json:"date" doc:"Meeting date from the request"`
+	Date      string          `json:"date" doc:"Resolved meeting date in YYYY-MM-DD form"`
 	File      string          `json:"file" doc:"Path of the markdown file that was written"`
 	JSONFile  string          `json:"json_file" doc:"Path of the JSON file that was written"`
 	Created   bool            `json:"created" doc:"True when the file was created from the template"`
@@ -97,7 +100,7 @@ var endpoints = []endpoint{
 		Path:            "/api/programs",
 		OperationID:     "createOrUpdateProgram",
 		Summary:         "Create or update a program",
-		Description:     "Extracts program details from free-form text and writes them to the dated markdown file. Creates the file from the template when it does not exist; otherwise updates only the supplied fields.",
+		Description:     "Extracts program details from free-form text and writes them to the dated markdown file. If date is omitted, it is inferred from a date mentioned in the text, or defaults to the nearest upcoming Sunday. Creates the file from the template when it does not exist; otherwise updates only the supplied fields.",
 		Handler:         "program.create",
 		Request:         createRequest{},
 		Response:        createResponse{},
@@ -227,23 +230,28 @@ func (h *Handler) CreateOrUpdate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid JSON body: "+err.Error())
 		return
 	}
-	if err := program.ValidateDate(req.Date); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
-	}
 	if req.Text == "" && len(req.Parts) == 0 {
 		writeError(w, http.StatusBadRequest, "provide 'text' and/or 'parts' with program details")
 		return
 	}
-
-	existing, _, err := h.Store.ReadProgram(req.Date)
+	now := time.Now
+	if h.Now != nil {
+		now = h.Now
+	}
+	date, err := program.DetermineDate(req.Date, req.Text, req.Parts, now())
 	if err != nil {
-		log.Printf("read existing program %s: %v", req.Date, err)
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	existing, _, err := h.Store.ReadProgram(date)
+	if err != nil {
+		log.Printf("read existing program %s: %v", date, err)
 		writeError(w, http.StatusInternalServerError, "could not read existing program")
 		return
 	}
 
-	p, err := h.Extractor.Extract(r.Context(), req.Date, req.Text, req.Parts, existing)
+	p, err := h.Extractor.Extract(r.Context(), date, req.Text, req.Parts, existing)
 	if err != nil {
 		var upstream *agent.UpstreamError
 		if errors.As(err, &upstream) {
@@ -253,11 +261,11 @@ func (h *Handler) CreateOrUpdate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "program extraction failed: "+err.Error())
 		return
 	}
-	p.Date = req.Date
+	p.Date = date
 
-	path, created, merged, err := h.Store.Save(req.Date, p)
+	path, created, merged, err := h.Store.Save(date, p)
 	if err != nil {
-		log.Printf("save program %s: %v", req.Date, err)
+		log.Printf("save program %s: %v", date, err)
 		writeError(w, http.StatusInternalServerError, "could not save program")
 		return
 	}
@@ -269,9 +277,9 @@ func (h *Handler) CreateOrUpdate(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusCreated
 	}
 	writeJSON(w, status, createResponse{
-		Date:      req.Date,
+		Date:      date,
 		File:      path,
-		JSONFile:  h.Store.JSONPath(req.Date),
+		JSONFile:  h.Store.JSONPath(date),
 		Created:   created,
 		Extracted: p,
 		Program:   merged,

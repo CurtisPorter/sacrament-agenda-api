@@ -4,6 +4,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"strings"
 )
 
 // Config holds all runtime settings for the service.
@@ -18,6 +19,7 @@ type Config struct {
 	TemplatePath  string
 	Port          string
 	Timeout       string
+	Debug         bool
 }
 
 // Load reads configuration from the environment and validates required values.
@@ -33,6 +35,7 @@ func Load() (Config, error) {
 		TemplatePath:  envDefault("TEMPLATE_PATH", "./sacrament_meeting_agenda_template.md"),
 		Port:          envDefault("PORT", "8080"),
 		Timeout:       envDefault("OPENROUTER_TIMEOUT", "60s"),
+		Debug:         envBool("DEBUG") || strings.EqualFold(strings.TrimSpace(os.Getenv("LOG_LEVEL")), "debug"),
 	}
 
 	if c.APIKey == "" {
@@ -49,4 +52,13 @@ func envDefault(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+func envBool(key string) bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(key))) {
+	case "1", "true", "yes", "on":
+		return true
+	default:
+		return false
+	}
 }

@@ -46,7 +46,7 @@
     },
     "/api/programs": {
       "post": {
-        "description": "Extracts program details from free-form text and writes them to the dated markdown file. Creates the file from the template when it does not exist; otherwise updates only the supplied fields.",
+        "description": "Extracts program details from free-form text and writes them to the dated markdown file. If date is omitted, it is inferred from a date mentioned in the text, or defaults to the nearest upcoming Sunday. Creates the file from the template when it does not exist; otherwise updates only the supplied fields.",
         "operationId": "createOrUpdateProgram",
         "requestBody": {
           "content": {
@@ -61,7 +61,7 @@
               "schema": {
                 "properties": {
                   "date": {
-                    "description": "Meeting date in YYYY-MM-DD form; determines the markdown filename",
+                    "description": "Meeting date in YYYY-MM-DD form; when omitted, extracted from the text or defaulted to the nearest upcoming Sunday",
                     "type": "string"
                   },
                   "parts": {
@@ -76,9 +76,6 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "date"
-                ],
                 "type": "object"
               }
             }
@@ -96,7 +93,7 @@
                       "type": "boolean"
                     },
                     "date": {
-                      "description": "Meeting date from the request",
+                      "description": "Resolved meeting date in YYYY-MM-DD form",
                       "type": "string"
                     },
                     "extracted": {
@@ -501,7 +498,7 @@
                       "type": "boolean"
                     },
                     "date": {
-                      "description": "Meeting date from the request",
+                      "description": "Resolved meeting date in YYYY-MM-DD form",
                       "type": "string"
                     },
                     "extracted": {

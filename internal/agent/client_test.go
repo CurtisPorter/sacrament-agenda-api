@@ -1,9 +1,11 @@
 package agent
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -132,6 +134,54 @@ func TestEscapeTags(t *testing.T) {
 	in := `<a> & "b" </a>`
 	if got, want := escapeTags(in), `&lt;a&gt; & "b" &lt;/a&gt;`; got != want {
 		t.Errorf("escapeTags(%q) = %q, want %q", in, got, want)
+	}
+}
+
+func TestExtractDebugLogsFullPayloadWithMaskedKey(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"choices":[{"message":{"content":"{\"conducting\":\"Sam Hall\"}"}}]}`)
+	}))
+	defer srv.Close()
+
+	var logs bytes.Buffer
+	oldWriter := log.Writer()
+	log.SetOutput(&logs)
+	defer log.SetOutput(oldWriter)
+
+	const secret = "sk-or-very-secret-key"
+	const notes = "Bishop Reed presides. Ann Lee speaks on faith. Full payload marker: 0123456789."
+	c := New(secret, srv.URL, "test-model", "", "", "5s")
+	c.Debug = true
+	if _, err := c.Extract(context.Background(), "2026-12-27", notes, nil, program.Program{}); err != nil {
+		t.Fatal(err)
+	}
+
+	got := logs.String()
+	for _, want := range []string{
+		"debug: openrouter request POST",
+		"Authorization:[Bearer [REDACTED]]",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("debug log missing %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, secret) {
+		t.Errorf("debug log leaked API key:\n%s", got)
+	}
+
+	bodyStart := strings.Index(got, " body=")
+	if bodyStart < 0 {
+		t.Fatalf("debug log missing full body:\n%s", got)
+	}
+	var logged chatRequest
+	if err := json.Unmarshal([]byte(strings.TrimSpace(got[bodyStart+len(" body="):])), &logged); err != nil {
+		t.Fatalf("logged body is not the full JSON payload: %v\n%s", err, got)
+	}
+	if len(logged.Messages) != 2 || logged.Messages[0].Content != systemPrompt {
+		t.Errorf("logged request did not include full messages: %+v", logged.Messages)
+	}
+	if !strings.Contains(logged.Messages[1].Content, notes) {
+		t.Errorf("logged user prompt missing notes: %q", logged.Messages[1].Content)
 	}
 }
 

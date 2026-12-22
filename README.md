@@ -32,6 +32,7 @@ The API listens on `:8080` by default.
 | `DATA_DIR` | `./data` | Directory for dated markdown files |
 | `TEMPLATE_PATH` | `./sacrament_meeting_agenda_template.md` | Template used for new dates |
 | `PORT` | `8080` | Listen port |
+| `DEBUG` | `false` | Log full incoming and outgoing request payloads with API keys masked (`LOG_LEVEL=debug` is also accepted) |
 
 > **Big Pickle:** `big-pickle` is an OpenCode Console model (`opencode/big-pickle`), not
 > an OpenRouter model at the time of writing. The model is configurable, so set
@@ -76,14 +77,18 @@ X-API-Key: <your API_KEY>
 }
 ```
 
-- `date` is required and must be a real `YYYY-MM-DD` calendar date. It determines the
-  filename (`data/2026-12-27.md`) and cannot be overridden by the model.
+- `date` is optional. If supplied, it must be a real `YYYY-MM-DD` calendar date. If it is
+  omitted, the service looks for a date in `text`/`parts` (for example `2026-12-13`,
+  `Sunday, Dec 13`, or `December 13, 2026`) and uses the year closest to today when the
+  year is not stated. If no date is mentioned, it uses the nearest upcoming Sunday
+  (today when today is Sunday). The resolved date determines the filename
+  (`data/2026-12-27.md`) and cannot be overridden by the model.
 - `text` is free-form and may contain any of the program details in any order.
 - `parts` is optional; each key is a label and each value is more free-form text. It is
   useful when the source text is already grouped by category.
 
-The response includes the extracted patch, the merged program, file paths, and whether
-the file was newly created:
+The response includes the resolved date, the extracted patch, the merged program, file
+paths, and whether the file was newly created:
 
 ```json
 {

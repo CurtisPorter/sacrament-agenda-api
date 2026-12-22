@@ -1,15 +1,18 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"sacrament-program/internal/agent"
 	"sacrament-program/internal/program"
@@ -135,6 +138,45 @@ func TestCreateThenUpdateThenRead(t *testing.T) {
 	}
 }
 
+func TestDebugRequestLoggerLogsFullBodyWithMaskedKey(t *testing.T) {
+	var logs bytes.Buffer
+	oldWriter := log.Writer()
+	log.SetOutput(&logs)
+	defer log.SetOutput(oldWriter)
+
+	const secret = "client-secret-key"
+	const body = `{"text":"Full payload marker: Bishop First presides and Ann Lee speaks."}`
+	var forwarded string
+	h := DebugRequestLogger(secret, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Error(err)
+		}
+		forwarded = string(b)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+
+	req := httptest.NewRequest(http.MethodPost, "/api/programs", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-API-Key", secret)
+	req.Header.Set("Authorization", "Bearer "+secret)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	if forwarded != body {
+		t.Errorf("forwarded body = %q, want %q", forwarded, body)
+	}
+	got := logs.String()
+	for _, want := range []string{"debug: request POST /api/programs", "[REDACTED]", body} {
+		if !strings.Contains(got, want) {
+			t.Errorf("debug log missing %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, secret) {
+		t.Errorf("debug log leaked API key:\n%s", got)
+	}
+}
+
 func TestBadRequests(t *testing.T) {
 	h, _ := newTestHandler(t)
 	mux := http.NewServeMux()
@@ -159,6 +201,55 @@ func TestBadRequests(t *testing.T) {
 				t.Errorf("status = %d, want %d: %s", rec.Code, tt.want, rec.Body.String())
 			}
 		})
+	}
+}
+
+func TestCreateUsesDateFromText(t *testing.T) {
+	h, dataDir := newTestHandler(t)
+	h.Now = func() time.Time {
+		return time.Date(2026, time.December, 22, 10, 0, 0, 0, time.UTC)
+	}
+	mux := http.NewServeMux()
+	Register(mux, h)
+
+	body := `{"text":"Gordon Lane-Hymns\nHymns for Sunday, Dec 13\nOpening: #205 “Once in Royal David’s City”\nSacrament: #191 “Behold the Great Redeemer Die”\nIntermediate: #264 “Hark, All Ye Nations”\nClosing: #1207 “Still, Still, Still”"}`
+	rec := doRequest(t, mux, http.MethodPost, "/api/programs", body)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("POST = %d: %s", rec.Code, rec.Body.String())
+	}
+	var got createResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Date != "2026-12-13" {
+		t.Errorf("date = %q, want 2026-12-13", got.Date)
+	}
+	if got.File != filepath.Join(dataDir, "2026-12-13.md") {
+		t.Errorf("file = %q", got.File)
+	}
+}
+
+func TestCreateDefaultsToNearestUpcomingSunday(t *testing.T) {
+	h, dataDir := newTestHandler(t)
+	h.Now = func() time.Time {
+		return time.Date(2026, time.December, 22, 10, 0, 0, 0, time.UTC)
+	}
+	mux := http.NewServeMux()
+	Register(mux, h)
+
+	rec := doRequest(t, mux, http.MethodPost, "/api/programs", `{"text":"Opening hymn #205"}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("POST = %d: %s", rec.Code, rec.Body.String())
+	}
+	var got createResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Date != "2026-12-27" {
+		t.Errorf("date = %q, want 2026-12-27", got.Date)
+	}
+	if got.File != filepath.Join(dataDir, "2026-12-27.md") {
+		t.Errorf("file = %q", got.File)
 	}
 }
 
