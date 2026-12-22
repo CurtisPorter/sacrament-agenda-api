@@ -46,37 +46,14 @@
     },
     "/api/programs": {
       "post": {
-        "description": "Extracts program details from free-form text and writes them to the dated markdown file. If date is omitted, it is inferred from a date mentioned in the text, or defaults to the nearest upcoming Sunday. Creates the file from the template when it does not exist; otherwise updates only the supplied fields.",
+        "description": "Extracts program details from free-form text and writes them to the dated markdown file. The date is inferred from a date mentioned in the text, or defaults to the nearest upcoming Sunday. Creates the file from the template when it does not exist; otherwise updates only the supplied fields.",
         "operationId": "createOrUpdateProgram",
         "requestBody": {
           "content": {
-            "application/json": {
-              "example": {
-                "date": "2026-12-27",
-                "text": "Bishop Alan Reed presides. Ann Lee speaks on faith. Opening hymn: Amazing Grace, number 23. Bishop Reed gives the benediction.",
-                "parts": {
-                  "musical numbers": "Primary children sing 'I Am a Child of God' as the intermediate item."
-                }
-              },
+            "text/plain": {
+              "example": "2026-12-27\nBishop Alan Reed presides. Ann Lee speaks on faith. Opening hymn: Amazing Grace, number 23. Primary children sing 'I Am a Child of God' as the intermediate item. Bishop Reed gives the benediction.",
               "schema": {
-                "properties": {
-                  "date": {
-                    "description": "Meeting date in YYYY-MM-DD form; when omitted, extracted from the text or defaulted to the nearest upcoming Sunday",
-                    "type": "string"
-                  },
-                  "parts": {
-                    "additionalProperties": {
-                      "type": "string"
-                    },
-                    "description": "Optional labeled snippets of free-form notes",
-                    "type": "object"
-                  },
-                  "text": {
-                    "description": "Free-form notes about the meeting",
-                    "type": "string"
-                  }
-                },
-                "type": "object"
+                "type": "string"
               }
             }
           },

@@ -57,7 +57,7 @@ func newTestHandler(t *testing.T) (*Handler, string) {
 func doRequest(t *testing.T, mux *http.ServeMux, method, path, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", "text/plain")
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 	return rec
@@ -68,7 +68,7 @@ func TestCreateThenUpdateThenRead(t *testing.T) {
 	mux := http.NewServeMux()
 	Register(mux, h)
 
-	rec := doRequest(t, mux, http.MethodPost, "/api/programs", `{"date":"2026-12-27","text":"Bishop First presides"}`)
+	rec := doRequest(t, mux, http.MethodPost, "/api/programs", "2026-12-27\nBishop First presides")
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("first POST = %d: %s", rec.Code, rec.Body.String())
 	}
@@ -86,7 +86,7 @@ func TestCreateThenUpdateThenRead(t *testing.T) {
 		t.Errorf("json file not written: %v", err)
 	}
 
-	rec = doRequest(t, mux, http.MethodPost, "/api/programs", `{"date":"2026-12-27","parts":{"speakers":"Ann Lee speaks"}}`)
+	rec = doRequest(t, mux, http.MethodPost, "/api/programs", "2026-12-27\nAnn Lee speaks")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("second POST = %d: %s", rec.Code, rec.Body.String())
 	}
@@ -145,7 +145,7 @@ func TestDebugRequestLoggerLogsFullBodyWithMaskedKey(t *testing.T) {
 	defer log.SetOutput(oldWriter)
 
 	const secret = "client-secret-key"
-	const body = `{"text":"Full payload marker: Bishop First presides and Ann Lee speaks."}`
+	const body = "Full payload marker: Bishop First presides and Ann Lee speaks."
 	var forwarded string
 	h := DebugRequestLogger(secret, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, err := io.ReadAll(r.Body)
@@ -157,7 +157,7 @@ func TestDebugRequestLoggerLogsFullBodyWithMaskedKey(t *testing.T) {
 	}))
 
 	req := httptest.NewRequest(http.MethodPost, "/api/programs", strings.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", "text/plain")
 	req.Header.Set("X-API-Key", secret)
 	req.Header.Set("Authorization", "Bearer "+secret)
 	rec := httptest.NewRecorder()
@@ -186,9 +186,8 @@ func TestBadRequests(t *testing.T) {
 		name, method, path, body string
 		want                     int
 	}{
-		{"invalid date", http.MethodPost, "/api/programs", `{"date":"nope","text":"hi"}`, http.StatusBadRequest},
-		{"empty text", http.MethodPost, "/api/programs", `{"date":"2026-01-01"}`, http.StatusBadRequest},
-		{"bad json", http.MethodPost, "/api/programs", `{`, http.StatusBadRequest},
+		{"empty text", http.MethodPost, "/api/programs", "", http.StatusBadRequest},
+		{"whitespace text", http.MethodPost, "/api/programs", "  \n\t ", http.StatusBadRequest},
 		{"missing file", http.MethodGet, "/api/programs/2026-01-01", "", http.StatusNotFound},
 		{"missing data file", http.MethodGet, "/api/programs/2026-01-01/data", "", http.StatusNotFound},
 		{"invalid path date", http.MethodGet, "/api/programs/2026-1-1", "", http.StatusBadRequest},
@@ -212,7 +211,12 @@ func TestCreateUsesDateFromText(t *testing.T) {
 	mux := http.NewServeMux()
 	Register(mux, h)
 
-	body := `{"text":"Gordon Lane-Hymns\nHymns for Sunday, Dec 13\nOpening: #205 “Once in Royal David’s City”\nSacrament: #191 “Behold the Great Redeemer Die”\nIntermediate: #264 “Hark, All Ye Nations”\nClosing: #1207 “Still, Still, Still”"}`
+	body := `Gordon Lane-Hymns
+Hymns for Sunday, Dec 13
+Opening: #205 “Once in Royal David’s City”
+Sacrament: #191 “Behold the Great Redeemer Die”
+Intermediate: #264 “Hark, All Ye Nations”
+Closing: #1207 “Still, Still, Still”`
 	rec := doRequest(t, mux, http.MethodPost, "/api/programs", body)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("POST = %d: %s", rec.Code, rec.Body.String())
@@ -237,7 +241,7 @@ func TestCreateDefaultsToNearestUpcomingSunday(t *testing.T) {
 	mux := http.NewServeMux()
 	Register(mux, h)
 
-	rec := doRequest(t, mux, http.MethodPost, "/api/programs", `{"text":"Opening hymn #205"}`)
+	rec := doRequest(t, mux, http.MethodPost, "/api/programs", "Opening hymn #205")
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("POST = %d: %s", rec.Code, rec.Body.String())
 	}
@@ -270,7 +274,7 @@ func TestUnnamedIntermediateHymnIsSavedBetweenSpeakers(t *testing.T) {
 
 	mux := http.NewServeMux()
 	Register(mux, h)
-	rec := doRequest(t, mux, http.MethodPost, "/api/programs", `{"date":"2026-12-27","text":"There will be an intermediate hymn between the speakers"}`)
+	rec := doRequest(t, mux, http.MethodPost, "/api/programs", "2026-12-27\nThere will be an intermediate hymn between the speakers")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("POST = %d: %s", rec.Code, rec.Body.String())
 	}

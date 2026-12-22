@@ -77,17 +77,16 @@ func TestSpecReflectsRoutesAndTypes(t *testing.T) {
 	}
 
 	create := paths["/api/programs"].(map[string]any)["post"].(map[string]any)
-	requestSchema := create["requestBody"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)
-	required, _ := requestSchema["required"].([]string)
-	if len(required) != 0 {
-		t.Errorf("required request fields = %v, want none (date is optional)", required)
+	content := create["requestBody"].(map[string]any)["content"].(map[string]any)
+	if _, ok := content["application/json"]; ok {
+		t.Error("request should not accept JSON")
 	}
-	props := requestSchema["properties"].(map[string]any)
-	if _, ok := props["text"]; !ok {
-		t.Error("request schema missing text")
+	requestSchema := content["text/plain"].(map[string]any)["schema"].(map[string]any)
+	if requestSchema["type"] != "string" {
+		t.Errorf("request schema type = %v, want string", requestSchema["type"])
 	}
-	if _, ok := props["parts"]; !ok {
-		t.Error("request schema missing parts")
+	if _, ok := requestSchema["properties"]; ok {
+		t.Errorf("request schema should be a plain string, got properties: %v", requestSchema["properties"])
 	}
 
 	responseSchema := create["responses"].(map[string]any)["201"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)

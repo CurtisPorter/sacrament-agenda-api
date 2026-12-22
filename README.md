@@ -67,25 +67,32 @@ X-API-Key: <your API_KEY>
 
 ### `POST /api/programs`
 
-```json
-{
-  "date": "2026-12-27",
-  "text": "Bishop Alan Reed presides; Mary Reed conducts. Sister Jones is on the organ. Opening prayer by Brother Davis. Speakers: Ann Lee (faith) and Sam Lee (service). We sing Amazing Grace, hymn 23. Ward business: Jane Doe sustained as Sunday School teacher. Bishop Reed gives the benediction.",
-  "parts": {
-    "musical numbers": "Primary children sing 'I Am a Child of God' as the intermediate item."
-  }
-}
+Send the meeting details as the raw request body with `Content-Type: text/plain`:
+
+```text
+2026-12-27
+Bishop Alan Reed presides; Mary Reed conducts. Sister Jones is on the organ.
+Opening prayer by Brother Davis. Speakers: Ann Lee (faith) and Sam Lee (service).
+We sing Amazing Grace, hymn 23. Ward business: Jane Doe sustained as Sunday
+School teacher. Primary children sing 'I Am a Child of God' as the intermediate
+item. Bishop Reed gives the benediction.
 ```
 
-- `date` is optional. If supplied, it must be a real `YYYY-MM-DD` calendar date. If it is
-  omitted, the service looks for a date in `text`/`parts` (for example `2026-12-13`,
+For example:
+
+```bash
+curl -X POST http://localhost:8080/api/programs \
+  -H "X-API-Key: $API_KEY" \
+  -H "Content-Type: text/plain" \
+  --data-binary @meeting-notes.txt
+```
+
+- The body is free-form text and may contain any of the program details in any order.
+- The service looks for a date in the text (for example `2026-12-13`,
   `Sunday, Dec 13`, or `December 13, 2026`) and uses the year closest to today when the
   year is not stated. If no date is mentioned, it uses the nearest upcoming Sunday
   (today when today is Sunday). The resolved date determines the filename
   (`data/2026-12-27.md`) and cannot be overridden by the model.
-- `text` is free-form and may contain any of the program details in any order.
-- `parts` is optional; each key is a label and each value is more free-form text. It is
-  useful when the source text is already grouped by category.
 
 The response includes the resolved date, the extracted patch, the merged program, file
 paths, and whether the file was newly created:
@@ -154,9 +161,10 @@ go generate ./...   # or: make generate
 The model is forced to call a `record_sacrament_program` tool whose JSON schema mirrors
 the fields above. Empty fields are treated as "not provided".
 
-All untrusted inputs (`date`, `text`, `parts` labels and values, and the current saved
-program JSON) are wrapped in tagged blocks (`<meeting_date>`, `<free_form_notes>`,
-`<labeled_notes>`, `<current_program>`) with angle brackets escaped as `&lt;` and `&gt;`.
+All untrusted inputs (the date resolved from the free-form text and the free-form text
+itself, plus the current saved program JSON) are wrapped in tagged blocks
+(`<meeting_date>`, `<free_form_notes>`, `<current_program>`) with angle brackets escaped
+as `&lt;` and `&gt;`.
 The system prompt treats everything inside those tags as data, so text containing tags or
 role markers cannot be interpreted as instructions or an agentic prompt.
 

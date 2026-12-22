@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"sacrament-program/internal/agent"
@@ -27,12 +29,6 @@ type Handler struct {
 	Store     *program.Store
 	// Now returns the current time. It is optional and defaults to time.Now.
 	Now func() time.Time
-}
-
-type createRequest struct {
-	Date  string            `json:"date,omitempty" doc:"Meeting date in YYYY-MM-DD form; when omitted, extracted from the text or defaulted to the nearest upcoming Sunday"`
-	Text  string            `json:"text,omitempty" doc:"Free-form notes about the meeting"`
-	Parts map[string]string `json:"parts,omitempty" doc:"Optional labeled snippets of free-form notes"`
 }
 
 type createResponse struct {
@@ -85,6 +81,7 @@ type endpoint struct {
 	Description         string
 	Handler             string
 	Request             any
+	RequestContentType  string
 	Response            any
 	ResponseContentType string
 	SuccessStatuses     []int
@@ -96,24 +93,19 @@ type endpoint struct {
 
 var endpoints = []endpoint{
 	{
-		Method:          http.MethodPost,
-		Path:            "/api/programs",
-		OperationID:     "createOrUpdateProgram",
-		Summary:         "Create or update a program",
-		Description:     "Extracts program details from free-form text and writes them to the dated markdown file. If date is omitted, it is inferred from a date mentioned in the text, or defaults to the nearest upcoming Sunday. Creates the file from the template when it does not exist; otherwise updates only the supplied fields.",
-		Handler:         "program.create",
-		Request:         createRequest{},
-		Response:        createResponse{},
-		SuccessStatuses: []int{http.StatusCreated, http.StatusOK},
-		ErrorStatuses:   []int{http.StatusBadRequest, http.StatusUnauthorized, http.StatusInternalServerError, http.StatusBadGateway},
-		Secured:         true,
-		Example: createRequest{
-			Date: "2026-12-27",
-			Text: "Bishop Alan Reed presides. Ann Lee speaks on faith. Opening hymn: Amazing Grace, number 23. Bishop Reed gives the benediction.",
-			Parts: map[string]string{
-				"musical numbers": "Primary children sing 'I Am a Child of God' as the intermediate item.",
-			},
-		},
+		Method:             http.MethodPost,
+		Path:               "/api/programs",
+		OperationID:        "createOrUpdateProgram",
+		Summary:            "Create or update a program",
+		Description:        "Extracts program details from free-form text and writes them to the dated markdown file. The date is inferred from a date mentioned in the text, or defaults to the nearest upcoming Sunday. Creates the file from the template when it does not exist; otherwise updates only the supplied fields.",
+		Handler:            "program.create",
+		Request:            "",
+		RequestContentType: "text/plain",
+		Response:           createResponse{},
+		SuccessStatuses:    []int{http.StatusCreated, http.StatusOK},
+		ErrorStatuses:      []int{http.StatusBadRequest, http.StatusUnauthorized, http.StatusInternalServerError, http.StatusBadGateway},
+		Secured:            true,
+		Example:            "2026-12-27\nBishop Alan Reed presides. Ann Lee speaks on faith. Opening hymn: Amazing Grace, number 23. Primary children sing 'I Am a Child of God' as the intermediate item. Bishop Reed gives the benediction.",
 	},
 	{
 		Method:          http.MethodGet,
@@ -224,21 +216,21 @@ func (h *Handler) CreateOrUpdate(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBytes)
 	defer r.Body.Close()
 
-	var req createRequest
-	dec := json.NewDecoder(r.Body)
-	if err := dec.Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid JSON body: "+err.Error())
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "could not read request body: "+err.Error())
 		return
 	}
-	if req.Text == "" && len(req.Parts) == 0 {
-		writeError(w, http.StatusBadRequest, "provide 'text' and/or 'parts' with program details")
+	text := string(body)
+	if strings.TrimSpace(text) == "" {
+		writeError(w, http.StatusBadRequest, "provide program details as free-form text in the request body")
 		return
 	}
 	now := time.Now
 	if h.Now != nil {
 		now = h.Now
 	}
-	date, err := program.DetermineDate(req.Date, req.Text, req.Parts, now())
+	date, err := program.DetermineDate("", text, nil, now())
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -251,7 +243,7 @@ func (h *Handler) CreateOrUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	p, err := h.Extractor.Extract(r.Context(), date, req.Text, req.Parts, existing)
+	p, err := h.Extractor.Extract(r.Context(), date, text, nil, existing)
 	if err != nil {
 		var upstream *agent.UpstreamError
 		if errors.As(err, &upstream) {

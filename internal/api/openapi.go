@@ -49,9 +49,13 @@ func Spec() map[string]any {
 			if ep.Example != nil {
 				media["example"] = ep.Example
 			}
+			contentType := ep.RequestContentType
+			if contentType == "" {
+				contentType = "application/json"
+			}
 			op["requestBody"] = map[string]any{
 				"required": true,
-				"content":  map[string]any{"application/json": media},
+				"content":  map[string]any{contentType: media},
 			}
 		}
 
