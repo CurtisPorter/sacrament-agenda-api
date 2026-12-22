@@ -17,7 +17,7 @@ const maxRequestBytes = 1 << 20
 
 // Extractor converts user-supplied text into structured program data.
 type Extractor interface {
-	Extract(ctx context.Context, date, text string, parts map[string]string) (program.Program, error)
+	Extract(ctx context.Context, date, text string, parts map[string]string, existing program.Program) (program.Program, error)
 }
 
 // Handler serves the program endpoints.
@@ -35,8 +35,10 @@ type createRequest struct {
 type createResponse struct {
 	Date      string          `json:"date" doc:"Meeting date from the request"`
 	File      string          `json:"file" doc:"Path of the markdown file that was written"`
+	JSONFile  string          `json:"json_file" doc:"Path of the JSON file that was written"`
 	Created   bool            `json:"created" doc:"True when the file was created from the template"`
-	Extracted program.Program `json:"extracted" doc:"Structured details extracted by the agent"`
+	Extracted program.Program `json:"extracted" doc:"Structured details extracted by the agent (patch)"`
+	Program   program.Program `json:"program" doc:"Merged program after applying the patch"`
 	Message   string          `json:"message" doc:"Human-readable result summary"`
 }
 
@@ -44,6 +46,12 @@ type getResponse struct {
 	Date     string `json:"date" doc:"Meeting date from the URL"`
 	File     string `json:"file" doc:"Path of the markdown file"`
 	Markdown string `json:"markdown" doc:"Current markdown agenda for the date"`
+}
+
+type getProgramResponse struct {
+	Date     string          `json:"date" doc:"Meeting date from the URL"`
+	JSONFile string          `json:"json_file" doc:"Path of the JSON file"`
+	Program  program.Program `json:"program" doc:"Current structured program for the date"`
 }
 
 type healthResponse struct {
@@ -126,6 +134,26 @@ var endpoints = []endpoint{
 	},
 	{
 		Method:          http.MethodGet,
+		Path:            "/api/programs/{date}/data",
+		OperationID:     "getProgramData",
+		Summary:         "Read structured program data",
+		Description:     "Returns the current structured program data (JSON) for the given date.",
+		Handler:         "program.getData",
+		Response:        getProgramResponse{},
+		SuccessStatuses: []int{http.StatusOK},
+		ErrorStatuses:   []int{http.StatusBadRequest, http.StatusUnauthorized, http.StatusNotFound, http.StatusInternalServerError},
+		Secured:         true,
+		Parameters: []parameter{{
+			Name:        "date",
+			In:          "path",
+			Description: "Meeting date in YYYY-MM-DD form",
+			Required:    true,
+			Example:     "2026-12-27",
+			Schema:      map[string]any{"type": "string", "format": "date"},
+		}},
+	},
+	{
+		Method:          http.MethodGet,
 		Path:            "/api/healthz",
 		OperationID:     "health",
 		Summary:         "Health check",
@@ -171,6 +199,8 @@ func handlerFor(h *Handler, key string) http.HandlerFunc {
 		return h.CreateOrUpdate
 	case "program.get":
 		return h.Get
+	case "program.getData":
+		return h.GetData
 	case "health":
 		return health
 	case "docs":
@@ -206,7 +236,14 @@ func (h *Handler) CreateOrUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	p, err := h.Extractor.Extract(r.Context(), req.Date, req.Text, req.Parts)
+	existing, _, err := h.Store.ReadProgram(req.Date)
+	if err != nil {
+		log.Printf("read existing program %s: %v", req.Date, err)
+		writeError(w, http.StatusInternalServerError, "could not read existing program")
+		return
+	}
+
+	p, err := h.Extractor.Extract(r.Context(), req.Date, req.Text, req.Parts, existing)
 	if err != nil {
 		var upstream *agent.UpstreamError
 		if errors.As(err, &upstream) {
@@ -218,7 +255,7 @@ func (h *Handler) CreateOrUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	p.Date = req.Date
 
-	path, created, err := h.Store.Save(req.Date, p)
+	path, created, merged, err := h.Store.Save(req.Date, p)
 	if err != nil {
 		log.Printf("save program %s: %v", req.Date, err)
 		writeError(w, http.StatusInternalServerError, "could not save program")
@@ -234,8 +271,10 @@ func (h *Handler) CreateOrUpdate(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, status, createResponse{
 		Date:      req.Date,
 		File:      path,
+		JSONFile:  h.Store.JSONPath(req.Date),
 		Created:   created,
 		Extracted: p,
+		Program:   merged,
 		Message:   message,
 	})
 }
@@ -259,6 +298,32 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, getResponse{Date: date, File: h.Store.Path(date), Markdown: doc})
+}
+
+// GetData handles GET /api/programs/{date}/data.
+func (h *Handler) GetData(w http.ResponseWriter, r *http.Request) {
+	date := r.PathValue("date")
+	if err := program.ValidateDate(date); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	p, exists, err := h.Store.ReadProgram(date)
+	if err != nil {
+		log.Printf("read program data %s: %v", date, err)
+		writeError(w, http.StatusInternalServerError, "could not read program data")
+		return
+	}
+	if !exists {
+		writeError(w, http.StatusNotFound, fmt.Sprintf("no structured program data for %s", date))
+		return
+	}
+
+	writeJSON(w, http.StatusOK, getProgramResponse{
+		Date:     date,
+		JSONFile: h.Store.JSONPath(date),
+		Program:  p,
+	})
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

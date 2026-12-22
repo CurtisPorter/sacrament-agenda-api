@@ -138,11 +138,16 @@ func applySequence(lines *[]string, sequence []ProgramItem) {
 			if title == "" {
 				title = cleanInline(item.Name)
 			}
-			if title == "" {
-				continue
-			}
 			if num := cleanInline(item.Number); num != "" {
-				title += " (" + num + ")"
+				if title == "" {
+					title = "Hymn " + num
+				} else {
+					title += " (" + num + ")"
+				}
+			}
+			// Preserve placement even when details are unknown.
+			if title == "" {
+				title = "_____________________________________________________"
 			}
 			if !intermediateSeen {
 				intermediate = title

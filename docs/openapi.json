@@ -100,7 +100,7 @@
                       "type": "string"
                     },
                     "extracted": {
-                      "description": "Structured details extracted by the agent",
+                      "description": "Structured details extracted by the agent (patch)",
                       "properties": {
                         "announcements": {
                           "description": "Announcements",
@@ -285,9 +285,195 @@
                       "description": "Path of the markdown file that was written",
                       "type": "string"
                     },
+                    "json_file": {
+                      "description": "Path of the JSON file that was written",
+                      "type": "string"
+                    },
                     "message": {
                       "description": "Human-readable result summary",
                       "type": "string"
+                    },
+                    "program": {
+                      "description": "Merged program after applying the patch",
+                      "properties": {
+                        "announcements": {
+                          "description": "Announcements",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "benediction": {
+                          "description": "Person offering the closing prayer",
+                          "type": "string"
+                        },
+                        "closing_hymn": {
+                          "description": "Closing hymn",
+                          "properties": {
+                            "number": {
+                              "description": "Hymn number, if stated",
+                              "type": "string"
+                            },
+                            "title": {
+                              "description": "Hymn or musical number name",
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "conducting": {
+                          "description": "Who conducts the meeting",
+                          "type": "string"
+                        },
+                        "date": {
+                          "description": "Meeting date in YYYY-MM-DD form",
+                          "type": "string"
+                        },
+                        "invocation": {
+                          "description": "Person offering the opening prayer",
+                          "type": "string"
+                        },
+                        "meeting_type": {
+                          "description": "regular or fast_testimony",
+                          "type": "string"
+                        },
+                        "membership_records": {
+                          "description": "Membership records received",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "music_leader": {
+                          "description": "Music leader, if stated",
+                          "type": "string"
+                        },
+                        "notes": {
+                          "description": "Other program details",
+                          "type": "string"
+                        },
+                        "opening_hymn": {
+                          "description": "Opening hymn",
+                          "properties": {
+                            "number": {
+                              "description": "Hymn number, if stated",
+                              "type": "string"
+                            },
+                            "title": {
+                              "description": "Hymn or musical number name",
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "ordinances": {
+                          "description": "Ordinances and recognitions",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "organist": {
+                          "description": "Who accompanies on the organ",
+                          "type": "string"
+                        },
+                        "presiding": {
+                          "description": "Who presides over the meeting",
+                          "type": "string"
+                        },
+                        "releases": {
+                          "description": "People released and their callings",
+                          "items": {
+                            "properties": {
+                              "calling": {
+                                "description": "Calling or position",
+                                "type": "string"
+                              },
+                              "name": {
+                                "description": "Person's full name",
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "sacrament_hymn": {
+                          "description": "Sacrament hymn",
+                          "properties": {
+                            "number": {
+                              "description": "Hymn number, if stated",
+                              "type": "string"
+                            },
+                            "title": {
+                              "description": "Hymn or musical number name",
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "sequence": {
+                          "description": "Ordered program after the sacrament hymn and before the closing hymn: speakers and musical items in the exact order stated",
+                          "items": {
+                            "properties": {
+                              "kind": {
+                                "description": "speaker or intermediate_item",
+                                "type": "string"
+                              },
+                              "name": {
+                                "description": "Speaker name (for kind=speaker)",
+                                "type": "string"
+                              },
+                              "number": {
+                                "description": "Hymn number, if stated",
+                                "type": "string"
+                              },
+                              "title": {
+                                "description": "Musical/intermediate item title (for kind=intermediate_item)",
+                                "type": "string"
+                              },
+                              "topic": {
+                                "description": "Speaker topic or subject, if stated",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "stake_business": {
+                          "description": "Stake business details",
+                          "type": "string"
+                        },
+                        "sustainings": {
+                          "description": "People to be sustained and their callings",
+                          "items": {
+                            "properties": {
+                              "calling": {
+                                "description": "Calling or position",
+                                "type": "string"
+                              },
+                              "name": {
+                                "description": "Person's full name",
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "visiting_authorities": {
+                          "description": "Visiting authorities",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
                     }
                   },
                   "required": [
@@ -295,7 +481,9 @@
                     "date",
                     "extracted",
                     "file",
-                    "message"
+                    "json_file",
+                    "message",
+                    "program"
                   ],
                   "type": "object"
                 }
@@ -317,7 +505,7 @@
                       "type": "string"
                     },
                     "extracted": {
-                      "description": "Structured details extracted by the agent",
+                      "description": "Structured details extracted by the agent (patch)",
                       "properties": {
                         "announcements": {
                           "description": "Announcements",
@@ -502,9 +690,195 @@
                       "description": "Path of the markdown file that was written",
                       "type": "string"
                     },
+                    "json_file": {
+                      "description": "Path of the JSON file that was written",
+                      "type": "string"
+                    },
                     "message": {
                       "description": "Human-readable result summary",
                       "type": "string"
+                    },
+                    "program": {
+                      "description": "Merged program after applying the patch",
+                      "properties": {
+                        "announcements": {
+                          "description": "Announcements",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "benediction": {
+                          "description": "Person offering the closing prayer",
+                          "type": "string"
+                        },
+                        "closing_hymn": {
+                          "description": "Closing hymn",
+                          "properties": {
+                            "number": {
+                              "description": "Hymn number, if stated",
+                              "type": "string"
+                            },
+                            "title": {
+                              "description": "Hymn or musical number name",
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "conducting": {
+                          "description": "Who conducts the meeting",
+                          "type": "string"
+                        },
+                        "date": {
+                          "description": "Meeting date in YYYY-MM-DD form",
+                          "type": "string"
+                        },
+                        "invocation": {
+                          "description": "Person offering the opening prayer",
+                          "type": "string"
+                        },
+                        "meeting_type": {
+                          "description": "regular or fast_testimony",
+                          "type": "string"
+                        },
+                        "membership_records": {
+                          "description": "Membership records received",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "music_leader": {
+                          "description": "Music leader, if stated",
+                          "type": "string"
+                        },
+                        "notes": {
+                          "description": "Other program details",
+                          "type": "string"
+                        },
+                        "opening_hymn": {
+                          "description": "Opening hymn",
+                          "properties": {
+                            "number": {
+                              "description": "Hymn number, if stated",
+                              "type": "string"
+                            },
+                            "title": {
+                              "description": "Hymn or musical number name",
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "ordinances": {
+                          "description": "Ordinances and recognitions",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "organist": {
+                          "description": "Who accompanies on the organ",
+                          "type": "string"
+                        },
+                        "presiding": {
+                          "description": "Who presides over the meeting",
+                          "type": "string"
+                        },
+                        "releases": {
+                          "description": "People released and their callings",
+                          "items": {
+                            "properties": {
+                              "calling": {
+                                "description": "Calling or position",
+                                "type": "string"
+                              },
+                              "name": {
+                                "description": "Person's full name",
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "sacrament_hymn": {
+                          "description": "Sacrament hymn",
+                          "properties": {
+                            "number": {
+                              "description": "Hymn number, if stated",
+                              "type": "string"
+                            },
+                            "title": {
+                              "description": "Hymn or musical number name",
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "sequence": {
+                          "description": "Ordered program after the sacrament hymn and before the closing hymn: speakers and musical items in the exact order stated",
+                          "items": {
+                            "properties": {
+                              "kind": {
+                                "description": "speaker or intermediate_item",
+                                "type": "string"
+                              },
+                              "name": {
+                                "description": "Speaker name (for kind=speaker)",
+                                "type": "string"
+                              },
+                              "number": {
+                                "description": "Hymn number, if stated",
+                                "type": "string"
+                              },
+                              "title": {
+                                "description": "Musical/intermediate item title (for kind=intermediate_item)",
+                                "type": "string"
+                              },
+                              "topic": {
+                                "description": "Speaker topic or subject, if stated",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "stake_business": {
+                          "description": "Stake business details",
+                          "type": "string"
+                        },
+                        "sustainings": {
+                          "description": "People to be sustained and their callings",
+                          "items": {
+                            "properties": {
+                              "calling": {
+                                "description": "Calling or position",
+                                "type": "string"
+                              },
+                              "name": {
+                                "description": "Person's full name",
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "visiting_authorities": {
+                          "description": "Visiting authorities",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
                     }
                   },
                   "required": [
@@ -512,7 +886,9 @@
                     "date",
                     "extracted",
                     "file",
-                    "message"
+                    "json_file",
+                    "message",
+                    "program"
                   ],
                   "type": "object"
                 }
@@ -735,6 +1111,316 @@
           }
         ],
         "summary": "Read a program"
+      }
+    },
+    "/api/programs/{date}/data": {
+      "get": {
+        "description": "Returns the current structured program data (JSON) for the given date.",
+        "operationId": "getProgramData",
+        "parameters": [
+          {
+            "description": "Meeting date in YYYY-MM-DD form",
+            "example": "2026-12-27",
+            "in": "path",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "date": {
+                      "description": "Meeting date from the URL",
+                      "type": "string"
+                    },
+                    "json_file": {
+                      "description": "Path of the JSON file",
+                      "type": "string"
+                    },
+                    "program": {
+                      "description": "Current structured program for the date",
+                      "properties": {
+                        "announcements": {
+                          "description": "Announcements",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "benediction": {
+                          "description": "Person offering the closing prayer",
+                          "type": "string"
+                        },
+                        "closing_hymn": {
+                          "description": "Closing hymn",
+                          "properties": {
+                            "number": {
+                              "description": "Hymn number, if stated",
+                              "type": "string"
+                            },
+                            "title": {
+                              "description": "Hymn or musical number name",
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "conducting": {
+                          "description": "Who conducts the meeting",
+                          "type": "string"
+                        },
+                        "date": {
+                          "description": "Meeting date in YYYY-MM-DD form",
+                          "type": "string"
+                        },
+                        "invocation": {
+                          "description": "Person offering the opening prayer",
+                          "type": "string"
+                        },
+                        "meeting_type": {
+                          "description": "regular or fast_testimony",
+                          "type": "string"
+                        },
+                        "membership_records": {
+                          "description": "Membership records received",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "music_leader": {
+                          "description": "Music leader, if stated",
+                          "type": "string"
+                        },
+                        "notes": {
+                          "description": "Other program details",
+                          "type": "string"
+                        },
+                        "opening_hymn": {
+                          "description": "Opening hymn",
+                          "properties": {
+                            "number": {
+                              "description": "Hymn number, if stated",
+                              "type": "string"
+                            },
+                            "title": {
+                              "description": "Hymn or musical number name",
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "ordinances": {
+                          "description": "Ordinances and recognitions",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "organist": {
+                          "description": "Who accompanies on the organ",
+                          "type": "string"
+                        },
+                        "presiding": {
+                          "description": "Who presides over the meeting",
+                          "type": "string"
+                        },
+                        "releases": {
+                          "description": "People released and their callings",
+                          "items": {
+                            "properties": {
+                              "calling": {
+                                "description": "Calling or position",
+                                "type": "string"
+                              },
+                              "name": {
+                                "description": "Person's full name",
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "sacrament_hymn": {
+                          "description": "Sacrament hymn",
+                          "properties": {
+                            "number": {
+                              "description": "Hymn number, if stated",
+                              "type": "string"
+                            },
+                            "title": {
+                              "description": "Hymn or musical number name",
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "sequence": {
+                          "description": "Ordered program after the sacrament hymn and before the closing hymn: speakers and musical items in the exact order stated",
+                          "items": {
+                            "properties": {
+                              "kind": {
+                                "description": "speaker or intermediate_item",
+                                "type": "string"
+                              },
+                              "name": {
+                                "description": "Speaker name (for kind=speaker)",
+                                "type": "string"
+                              },
+                              "number": {
+                                "description": "Hymn number, if stated",
+                                "type": "string"
+                              },
+                              "title": {
+                                "description": "Musical/intermediate item title (for kind=intermediate_item)",
+                                "type": "string"
+                              },
+                              "topic": {
+                                "description": "Speaker topic or subject, if stated",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "stake_business": {
+                          "description": "Stake business details",
+                          "type": "string"
+                        },
+                        "sustainings": {
+                          "description": "People to be sustained and their callings",
+                          "items": {
+                            "properties": {
+                              "calling": {
+                                "description": "Calling or position",
+                                "type": "string"
+                              },
+                              "name": {
+                                "description": "Person's full name",
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "visiting_authorities": {
+                          "description": "Visiting authorities",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "json_file",
+                    "program"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "description": "Human-readable error message",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "description": "Human-readable error message",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "description": "Human-readable error message",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "description": "Human-readable error message",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Read structured program data"
       }
     },
     "/docs": {

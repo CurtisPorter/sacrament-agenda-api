@@ -49,10 +49,10 @@ func TestApplyFillsTemplate(t *testing.T) {
 			{Kind: "intermediate_item", Title: "Primary children's song"},
 			{Kind: "speaker", Name: "Ruth Hall"},
 		},
-		ClosingHymn:      Hymn{Title: "God Be with You Till We Meet Again", Number: "241"},
-		Benediction:      "Bishop Reed",
-		MeetingType:      "regular",
-		Notes:            "Meet at 9:00 am for choir practice.",
+		ClosingHymn: Hymn{Title: "God Be with You Till We Meet Again", Number: "241"},
+		Benediction: "Bishop Reed",
+		MeetingType: "regular",
+		Notes:       "Meet at 9:00 am for choir practice.",
 	}
 
 	out := Apply(loadTemplate(t), p)
@@ -177,6 +177,26 @@ func TestApplyAllowsMusicalItemWithoutSpeakersBefore(t *testing.T) {
 	}
 	if intermediate >= joe {
 		t.Errorf("musical item should appear before Joe: intermediate=%d Joe=%d", intermediate, joe)
+	}
+}
+
+func TestApplyPreservesUnknownIntermediateHymnPlacement(t *testing.T) {
+	out := Apply(loadTemplate(t), Program{
+		Sequence: []ProgramItem{
+			{Kind: "speaker", Name: "Kyle Hansen"},
+			{Kind: "intermediate_item"},
+			{Kind: "speaker", Name: "President Pehrson"},
+		},
+	})
+
+	kyle := strings.Index(out, "Kyle Hansen")
+	intermediate := strings.Index(out, "**Intermediate Hymn or Special Musical Number")
+	president := strings.Index(out, "President Pehrson")
+	if kyle < 0 || intermediate < 0 || president < 0 {
+		t.Fatalf("missing sequence element: Kyle=%d intermediate=%d President=%d", kyle, intermediate, president)
+	}
+	if !(kyle < intermediate && intermediate < president) {
+		t.Fatalf("wrong order: Kyle=%d intermediate=%d President=%d", kyle, intermediate, president)
 	}
 }
 
