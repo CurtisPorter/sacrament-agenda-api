@@ -33,6 +33,35 @@ The API listens on `:8080` by default.
 | `TEMPLATE_PATH` | `./sacrament_meeting_agenda_template.md` | Template used for new dates |
 | `PORT` | `8080` | Listen port |
 | `DEBUG` | `false` | Log full incoming and outgoing request payloads with API keys masked (`LOG_LEVEL=debug` is also accepted) |
+| `GOOGLE_CLIENT_ID` | empty | Google OAuth client ID (enables Google Drive sync when all four Google variables are set) |
+| `GOOGLE_CLIENT_SECRET` | empty | Google OAuth client secret |
+| `GOOGLE_REFRESH_TOKEN` | empty | Google OAuth refresh token authorized for Drive |
+| `GOOGLE_DRIVE_FOLDER_ID` | empty | ID of the Google Drive folder that receives the program files |
+
+### Google Drive sync
+
+When the four `GOOGLE_*` variables are set, every successful `POST /api/programs`
+pushes `YYYY-MM-DD.md` into the configured Google Drive folder. Local JSON program
+files are not uploaded. Existing files with the same name in that folder are
+overwritten (updated in place) rather than duplicated. If the upload fails, the local
+files remain saved
+and the request returns `502` with an error explaining the Drive failure; retrying
+the request is safe.
+
+To set it up:
+
+1. Enable the **Google Drive API** in a Google Cloud project.
+2. Create an **OAuth client ID** of type *Desktop app* and note its client ID and
+   secret. Authorize a refresh token with the
+   `https://www.googleapis.com/auth/drive` scope (for example with the OAuth 2.0
+   Playground using your own OAuth credentials, or `rclone authorize "drive"`).
+3. In Google Drive, create or choose a destination folder and copy its folder ID
+   from the URL (`https://drive.google.com/drive/folders/<FOLDER_ID>`).
+4. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`, and
+   `GOOGLE_DRIVE_FOLDER_ID` in `.env` (or the environment), then rebuild/restart.
+
+If none of the four variables are set, Drive sync is disabled. If only some are
+set, startup fails with a configuration error.
 
 > **Big Pickle:** `big-pickle` is an OpenCode Console model (`opencode/big-pickle`), not
 > an OpenRouter model at the time of writing. The model is configurable, so set
@@ -105,9 +134,14 @@ paths, and whether the file was newly created:
   "created": true,
   "extracted": { "presiding": "Bishop Alan Reed", "...": "..." },
   "program": { "presiding": "Bishop Alan Reed", "...": "..." },
-  "message": "created new program from template"
+  "message": "created new program from template",
+  "drive_files": [
+    { "name": "2026-12-27.md", "id": "...", "link": "https://drive.google.com/file/d/.../view" }
+  ]
 }
 ```
+
+`drive_files` is omitted when Google Drive sync is not configured.
 
 ### `GET /api/programs/{date}`
 
@@ -195,6 +229,8 @@ For ordered input, the extracted `sequence` looks like this:
   replacing the existing sequence.
 - If the notes mention a fast and testimony meeting, the regular-program option is
   removed; otherwise a regular program removes the fast and testimony option.
+- After each create or update, the saved markdown file is pushed to the configured
+  Google Drive folder (see [Google Drive sync](#google-drive-sync)).
 
 ## Development
 

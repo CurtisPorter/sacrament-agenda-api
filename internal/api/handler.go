@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"sacrament-program/internal/agent"
+	"sacrament-program/internal/drive"
 	"sacrament-program/internal/program"
 )
 
@@ -23,22 +24,30 @@ type Extractor interface {
 	Extract(ctx context.Context, date, text string, parts map[string]string, existing program.Program) (program.Program, error)
 }
 
+// DriveSyncer pushes saved program files to an external destination.
+type DriveSyncer interface {
+	SyncProgram(ctx context.Context, date, mdPath string) ([]drive.UploadedFile, error)
+}
+
 // Handler serves the program endpoints.
 type Handler struct {
 	Extractor Extractor
 	Store     *program.Store
+	// Drive is optional; when set, saved files are pushed after every update.
+	Drive DriveSyncer
 	// Now returns the current time. It is optional and defaults to time.Now.
 	Now func() time.Time
 }
 
 type createResponse struct {
-	Date      string          `json:"date" doc:"Resolved meeting date in YYYY-MM-DD form"`
-	File      string          `json:"file" doc:"Path of the markdown file that was written"`
-	JSONFile  string          `json:"json_file" doc:"Path of the JSON file that was written"`
-	Created   bool            `json:"created" doc:"True when the file was created from the template"`
-	Extracted program.Program `json:"extracted" doc:"Structured details extracted by the agent (patch)"`
-	Program   program.Program `json:"program" doc:"Merged program after applying the patch"`
-	Message   string          `json:"message" doc:"Human-readable result summary"`
+	Date       string               `json:"date" doc:"Resolved meeting date in YYYY-MM-DD form"`
+	File       string               `json:"file" doc:"Path of the markdown file that was written"`
+	JSONFile   string               `json:"json_file" doc:"Path of the JSON file that was written"`
+	Created    bool                 `json:"created" doc:"True when the file was created from the template"`
+	Extracted  program.Program      `json:"extracted" doc:"Structured details extracted by the agent (patch)"`
+	Program    program.Program      `json:"program" doc:"Merged program after applying the patch"`
+	Message    string               `json:"message" doc:"Human-readable result summary"`
+	DriveFiles []drive.UploadedFile `json:"drive_files,omitempty" doc:"Files pushed to Google Drive after the update"`
 }
 
 type getResponse struct {
@@ -262,6 +271,16 @@ func (h *Handler) CreateOrUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var driveFiles []drive.UploadedFile
+	if h.Drive != nil {
+		driveFiles, err = h.Drive.SyncProgram(r.Context(), date, path)
+		if err != nil {
+			log.Printf("google drive sync %s: %v", date, err)
+			writeError(w, http.StatusBadGateway, "program saved, but pushing to Google Drive failed: "+err.Error())
+			return
+		}
+	}
+
 	message := "updated existing program"
 	status := http.StatusOK
 	if created {
@@ -269,13 +288,14 @@ func (h *Handler) CreateOrUpdate(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusCreated
 	}
 	writeJSON(w, status, createResponse{
-		Date:      date,
-		File:      path,
-		JSONFile:  h.Store.JSONPath(date),
-		Created:   created,
-		Extracted: p,
-		Program:   merged,
-		Message:   message,
+		Date:       date,
+		File:       path,
+		JSONFile:   h.Store.JSONPath(date),
+		Created:    created,
+		Extracted:  p,
+		Program:    merged,
+		Message:    message,
+		DriveFiles: driveFiles,
 	})
 }
 

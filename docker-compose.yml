@@ -21,6 +21,11 @@ services:
       OPENROUTER_SITE_URL: "${OPENROUTER_SITE_URL:-}"
       OPENROUTER_APP_NAME: "${OPENROUTER_APP_NAME:-}"
       DEBUG: "${DEBUG:-false}"
+      LOG_LEVEL: "${LOG_LEVEL:-}"
+      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
+      GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET:-}"
+      GOOGLE_REFRESH_TOKEN: "${GOOGLE_REFRESH_TOKEN:-}"
+      GOOGLE_DRIVE_FOLDER_ID: "${GOOGLE_DRIVE_FOLDER_ID:-}"
     volumes:
       - ./data:/app/data
       - ./sacrament_meeting_agenda_template.md:/app/sacrament_meeting_agenda_template.md:ro

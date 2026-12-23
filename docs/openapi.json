@@ -73,6 +73,31 @@
                       "description": "Resolved meeting date in YYYY-MM-DD form",
                       "type": "string"
                     },
+                    "drive_files": {
+                      "description": "Files pushed to Google Drive after the update",
+                      "items": {
+                        "properties": {
+                          "id": {
+                            "description": "Google Drive file ID",
+                            "type": "string"
+                          },
+                          "link": {
+                            "description": "Link to view the file in Google Drive",
+                            "type": "string"
+                          },
+                          "name": {
+                            "description": "Name of the file in Google Drive",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
                     "extracted": {
                       "description": "Structured details extracted by the agent (patch)",
                       "properties": {
@@ -477,6 +502,31 @@
                     "date": {
                       "description": "Resolved meeting date in YYYY-MM-DD form",
                       "type": "string"
+                    },
+                    "drive_files": {
+                      "description": "Files pushed to Google Drive after the update",
+                      "items": {
+                        "properties": {
+                          "id": {
+                            "description": "Google Drive file ID",
+                            "type": "string"
+                          },
+                          "link": {
+                            "description": "Link to view the file in Google Drive",
+                            "type": "string"
+                          },
+                          "name": {
+                            "description": "Name of the file in Google Drive",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
                     },
                     "extracted": {
                       "description": "Structured details extracted by the agent (patch)",

@@ -17,6 +17,7 @@ import (
 	"sacrament-program/internal/agent"
 	"sacrament-program/internal/api"
 	"sacrament-program/internal/config"
+	"sacrament-program/internal/drive"
 	"sacrament-program/internal/program"
 )
 
@@ -34,6 +35,9 @@ func main() {
 	extractor := agent.New(cfg.OpenRouterKey, cfg.BaseURL, cfg.Model, cfg.SiteURL, cfg.AppName, cfg.Timeout)
 	extractor.Debug = cfg.Debug
 	handler := &api.Handler{Extractor: extractor, Store: store}
+	if cfg.GoogleDriveEnabled() {
+		handler.Drive = drive.New(cfg.GoogleClientID, cfg.GoogleClientSecret, cfg.GoogleRefreshToken, cfg.GoogleDriveFolder)
+	}
 
 	mux := http.NewServeMux()
 	api.Register(mux, handler)
@@ -54,7 +58,7 @@ func main() {
 
 	errCh := make(chan error, 1)
 	go func() {
-		log.Printf("listening on %s (model %s, data %s)", srv.Addr, cfg.Model, cfg.DataDir)
+		log.Printf("listening on %s (model %s, data %s, google drive %t)", srv.Addr, cfg.Model, cfg.DataDir, cfg.GoogleDriveEnabled())
 		errCh <- srv.ListenAndServe()
 	}()
 

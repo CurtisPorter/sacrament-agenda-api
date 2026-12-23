@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"sacrament-program/internal/agent"
+	"sacrament-program/internal/drive"
 	"sacrament-program/internal/program"
 )
 
@@ -254,6 +256,74 @@ func TestCreateDefaultsToNearestUpcomingSunday(t *testing.T) {
 	}
 	if got.File != filepath.Join(dataDir, "2026-12-27.md") {
 		t.Errorf("file = %q", got.File)
+	}
+}
+
+type fakeDrive struct {
+	calls [][2]string
+	err   error
+}
+
+func (f *fakeDrive) SyncProgram(_ context.Context, date, mdPath string) ([]drive.UploadedFile, error) {
+	f.calls = append(f.calls, [2]string{date, mdPath})
+	if f.err != nil {
+		return nil, f.err
+	}
+	return []drive.UploadedFile{
+		{Name: date + ".md", ID: "id-md"},
+	}, nil
+}
+
+func TestCreatePushesFilesToDriveAfterSave(t *testing.T) {
+	h, dataDir := newTestHandler(t)
+	fd := &fakeDrive{}
+	h.Drive = fd
+	mux := http.NewServeMux()
+	Register(mux, h)
+
+	rec := doRequest(t, mux, http.MethodPost, "/api/programs", "2026-12-27\nBishop First presides")
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("POST = %d: %s", rec.Code, rec.Body.String())
+	}
+	var got createResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.DriveFiles) != 1 || got.DriveFiles[0].ID != "id-md" {
+		t.Errorf("drive_files = %+v", got.DriveFiles)
+	}
+	if len(fd.calls) != 1 {
+		t.Fatalf("drive calls = %d", len(fd.calls))
+	}
+	want := [2]string{"2026-12-27", filepath.Join(dataDir, "2026-12-27.md")}
+	if fd.calls[0] != want {
+		t.Errorf("drive call = %v, want %v", fd.calls[0], want)
+	}
+
+	rec = doRequest(t, mux, http.MethodPost, "/api/programs", "2026-12-27\nBishop Second presides")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("update = %d: %s", rec.Code, rec.Body.String())
+	}
+	if len(fd.calls) != 2 {
+		t.Errorf("drive should also run on update; calls = %d", len(fd.calls))
+	}
+}
+
+func TestDriveFailureReturnsBadGatewayAfterSave(t *testing.T) {
+	h, dataDir := newTestHandler(t)
+	h.Drive = &fakeDrive{err: errors.New("drive unavailable")}
+	mux := http.NewServeMux()
+	Register(mux, h)
+
+	rec := doRequest(t, mux, http.MethodPost, "/api/programs", "2026-12-27\nBishop First presides")
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("POST = %d: %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "program saved") || !strings.Contains(rec.Body.String(), "drive unavailable") {
+		t.Errorf("body = %s", rec.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(dataDir, "2026-12-27.md")); err != nil {
+		t.Errorf("local file should still be saved: %v", err)
 	}
 }
 
