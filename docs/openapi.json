@@ -46,7 +46,7 @@
     },
     "/api/programs": {
       "post": {
-        "description": "Extracts program details from free-form text and writes them to the dated markdown file. The date is inferred from a date mentioned in the text, or defaults to the nearest upcoming Sunday. Creates the file from the template when it does not exist; otherwise updates only the supplied fields.",
+        "description": "Extracts program details from free-form text and writes them to the dated .docx file using the Word template, then exports a .pdf for printing. The date is inferred from a date mentioned in the text, or defaults to the nearest upcoming Sunday. Creates the file from the template when it does not exist; otherwise updates only the supplied fields.",
         "operationId": "createOrUpdateProgram",
         "requestBody": {
           "content": {
@@ -281,7 +281,7 @@
                       "type": "object"
                     },
                     "file": {
-                      "description": "Path of the markdown file that was written",
+                      "description": "Path of the filled .docx file that was written",
                       "type": "string"
                     },
                     "json_file": {
@@ -290,6 +290,10 @@
                     },
                     "message": {
                       "description": "Human-readable result summary",
+                      "type": "string"
+                    },
+                    "pdf_file": {
+                      "description": "Path of the exported .pdf file for printing",
                       "type": "string"
                     },
                     "program": {
@@ -482,6 +486,7 @@
                     "file",
                     "json_file",
                     "message",
+                    "pdf_file",
                     "program"
                   ],
                   "type": "object"
@@ -711,7 +716,7 @@
                       "type": "object"
                     },
                     "file": {
-                      "description": "Path of the markdown file that was written",
+                      "description": "Path of the filled .docx file that was written",
                       "type": "string"
                     },
                     "json_file": {
@@ -720,6 +725,10 @@
                     },
                     "message": {
                       "description": "Human-readable result summary",
+                      "type": "string"
+                    },
+                    "pdf_file": {
+                      "description": "Path of the exported .pdf file for printing",
                       "type": "string"
                     },
                     "program": {
@@ -912,6 +921,7 @@
                     "file",
                     "json_file",
                     "message",
+                    "pdf_file",
                     "program"
                   ],
                   "type": "object"
@@ -1007,7 +1017,7 @@
     },
     "/api/programs/{date}": {
       "get": {
-        "description": "Returns the current markdown agenda for the given date.",
+        "description": "Returns the current filled .docx and exported .pdf for the given date (paths and base64 contents).",
         "operationId": "getProgram",
         "parameters": [
           {
@@ -1032,19 +1042,28 @@
                       "description": "Meeting date from the URL",
                       "type": "string"
                     },
-                    "file": {
-                      "description": "Path of the markdown file",
+                    "docx_base64": {
+                      "description": "Base64-encoded contents of the filled .docx file",
                       "type": "string"
                     },
-                    "markdown": {
-                      "description": "Current markdown agenda for the date",
+                    "file": {
+                      "description": "Path of the filled .docx file",
+                      "type": "string"
+                    },
+                    "pdf_base64": {
+                      "description": "Base64-encoded contents of the exported .pdf file",
+                      "type": "string"
+                    },
+                    "pdf_file": {
+                      "description": "Path of the exported .pdf file",
                       "type": "string"
                     }
                   },
                   "required": [
                     "date",
+                    "docx_base64",
                     "file",
-                    "markdown"
+                    "pdf_file"
                   ],
                   "type": "object"
                 }

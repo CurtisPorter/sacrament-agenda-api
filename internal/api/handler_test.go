@@ -1,8 +1,10 @@
 package api
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -40,8 +42,8 @@ func (f *fakeExtractor) Extract(_ context.Context, date, _ string, _ map[string]
 func newTestHandler(t *testing.T) (*Handler, string) {
 	t.Helper()
 	dir := t.TempDir()
-	template := filepath.Join(dir, "template.md")
-	b, err := os.ReadFile("../../sacrament_meeting_agenda_template.md")
+	template := filepath.Join(dir, "template.docx")
+	b, err := os.ReadFile("../../Sacrament_Meeting_Agenda_hybrid.docx")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,6 +54,12 @@ func newTestHandler(t *testing.T) (*Handler, string) {
 	store, err := program.NewStore(dataDir, template)
 	if err != nil {
 		t.Fatal(err)
+	}
+	store.ConvertPDF = func(docxPath, pdfPath string) error {
+		if _, err := os.Stat(docxPath); err != nil {
+			return err
+		}
+		return os.WriteFile(pdfPath, []byte("%PDF-1.7\n"), 0o644)
 	}
 	return &Handler{Extractor: &fakeExtractor{}, Store: store}, dataDir
 }
@@ -78,14 +86,19 @@ func TestCreateThenUpdateThenRead(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &first); err != nil {
 		t.Fatal(err)
 	}
-	if !first.Created || first.File != filepath.Join(dataDir, "2026-12-27.md") {
+	if !first.Created || first.File != filepath.Join(dataDir, "2026-12-27.docx") {
 		t.Errorf("unexpected response: %+v", first)
+	}
+	if first.PDFFile != filepath.Join(dataDir, "2026-12-27.pdf") {
+		t.Errorf("pdf file = %q", first.PDFFile)
 	}
 	if first.JSONFile != filepath.Join(dataDir, "2026-12-27.json") {
 		t.Errorf("json file = %q", first.JSONFile)
 	}
-	if _, err := os.Stat(first.JSONFile); err != nil {
-		t.Errorf("json file not written: %v", err)
+	for _, f := range []string{first.File, first.PDFFile, first.JSONFile} {
+		if _, err := os.Stat(f); err != nil {
+			t.Errorf("file %s not written: %v", f, err)
+		}
 	}
 
 	rec = doRequest(t, mux, http.MethodPost, "/api/programs", "2026-12-27\nAnn Lee speaks")
@@ -111,11 +124,15 @@ func TestCreateThenUpdateThenRead(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(got.Markdown, "Bishop Second") {
+	docXML := docxXMLFromBase64(t, got.DocxBase64)
+	if !strings.Contains(docXML, "Bishop Second") {
 		t.Error("new value was not saved")
 	}
-	if !strings.Contains(got.Markdown, "Organist First") {
+	if !strings.Contains(docXML, "Organist First") {
 		t.Error("previous value was lost")
+	}
+	if got.PDFFile != filepath.Join(dataDir, "2026-12-27.pdf") || got.PDFBase64 == "" {
+		t.Errorf("pdf response = %q / %d bytes", got.PDFFile, len(got.PDFBase64))
 	}
 
 	rec = doRequest(t, mux, http.MethodGet, "/api/programs/2026-12-27/data", "")
@@ -230,7 +247,7 @@ Closing: #1207 “Still, Still, Still”`
 	if got.Date != "2026-12-13" {
 		t.Errorf("date = %q, want 2026-12-13", got.Date)
 	}
-	if got.File != filepath.Join(dataDir, "2026-12-13.md") {
+	if got.File != filepath.Join(dataDir, "2026-12-13.docx") {
 		t.Errorf("file = %q", got.File)
 	}
 }
@@ -254,7 +271,7 @@ func TestCreateDefaultsToNearestUpcomingSunday(t *testing.T) {
 	if got.Date != "2026-12-27" {
 		t.Errorf("date = %q, want 2026-12-27", got.Date)
 	}
-	if got.File != filepath.Join(dataDir, "2026-12-27.md") {
+	if got.File != filepath.Join(dataDir, "2026-12-27.docx") {
 		t.Errorf("file = %q", got.File)
 	}
 }
@@ -264,13 +281,13 @@ type fakeDrive struct {
 	err   error
 }
 
-func (f *fakeDrive) SyncProgram(_ context.Context, date, mdPath string) ([]drive.UploadedFile, error) {
-	f.calls = append(f.calls, [2]string{date, mdPath})
+func (f *fakeDrive) SyncProgram(_ context.Context, date, docxPath string) ([]drive.UploadedFile, error) {
+	f.calls = append(f.calls, [2]string{date, docxPath})
 	if f.err != nil {
 		return nil, f.err
 	}
 	return []drive.UploadedFile{
-		{Name: date + ".md", ID: "id-md"},
+		{Name: date + ".docx", ID: "id-docx"},
 	}, nil
 }
 
@@ -289,13 +306,13 @@ func TestCreatePushesFilesToDriveAfterSave(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if len(got.DriveFiles) != 1 || got.DriveFiles[0].ID != "id-md" {
+	if len(got.DriveFiles) != 1 || got.DriveFiles[0].ID != "id-docx" {
 		t.Errorf("drive_files = %+v", got.DriveFiles)
 	}
 	if len(fd.calls) != 1 {
 		t.Fatalf("drive calls = %d", len(fd.calls))
 	}
-	want := [2]string{"2026-12-27", filepath.Join(dataDir, "2026-12-27.md")}
+	want := [2]string{"2026-12-27", filepath.Join(dataDir, "2026-12-27.docx")}
 	if fd.calls[0] != want {
 		t.Errorf("drive call = %v, want %v", fd.calls[0], want)
 	}
@@ -322,9 +339,38 @@ func TestDriveFailureReturnsBadGatewayAfterSave(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), "program saved") || !strings.Contains(rec.Body.String(), "drive unavailable") {
 		t.Errorf("body = %s", rec.Body.String())
 	}
-	if _, err := os.Stat(filepath.Join(dataDir, "2026-12-27.md")); err != nil {
+	if _, err := os.Stat(filepath.Join(dataDir, "2026-12-27.docx")); err != nil {
 		t.Errorf("local file should still be saved: %v", err)
 	}
+}
+
+func docxXMLFromBase64(t *testing.T, encoded string) string {
+	t.Helper()
+	data, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range zr.File {
+		if f.Name != "word/document.xml" {
+			continue
+		}
+		rc, err := f.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rc.Close()
+		b, err := io.ReadAll(rc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	t.Fatal("word/document.xml not found in docx response")
+	return ""
 }
 
 func TestUnnamedIntermediateHymnIsSavedBetweenSpeakers(t *testing.T) {
@@ -373,10 +419,14 @@ func TestUnnamedIntermediateHymnIsSavedBetweenSpeakers(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &doc); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(doc.Markdown, "* Kyle Hansen\n") || !strings.Contains(doc.Markdown, "* President Pehrson") {
-		t.Errorf("speakers missing from markdown: %s", doc.Markdown)
+	docXML := docxXMLFromBase64(t, doc.DocxBase64)
+	if !strings.Contains(docXML, "Kyle Hansen") || !strings.Contains(docXML, "President Pehrson") {
+		t.Errorf("speakers missing from docx")
 	}
-	if i, j := strings.Index(doc.Markdown, "Kyle Hansen"), strings.Index(doc.Markdown, "**Intermediate Hymn or Special Musical Number"); i < 0 || j < 0 || i >= j {
-		t.Errorf("intermediate slot not between speakers in markdown")
+	kyle := strings.Index(docXML, "Kyle Hansen")
+	inter := strings.Index(docXML, "Intermediate Hymn or Special Musical Number")
+	pres := strings.Index(docXML, "President Pehrson")
+	if kyle < 0 || inter < 0 || pres < 0 || !(kyle < inter && inter < pres) {
+		t.Errorf("intermediate slot not between speakers: kyle=%d inter=%d pres=%d", kyle, inter, pres)
 	}
 }

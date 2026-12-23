@@ -12,6 +12,7 @@ import (
 	"net/textproto"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -67,19 +68,25 @@ func New(clientID, clientSecret, refreshToken, folderID string) *Client {
 	}
 }
 
-// SyncProgram reads the saved markdown file for date and uploads it to the
-// configured Google Drive folder. JSON program files are not uploaded. An
-// existing markdown file with the same name in that folder is updated instead
-// of duplicated.
-func (c *Client) SyncProgram(ctx context.Context, date, mdPath string) ([]UploadedFile, error) {
-	md, err := os.ReadFile(mdPath)
+// SyncProgram reads the saved .docx file for date (and its companion .pdf, if
+// present) and uploads them to the configured Google Drive folder. JSON
+// program files are not uploaded. Existing files with the same name in that
+// folder are updated instead of duplicated.
+func (c *Client) SyncProgram(ctx context.Context, date, docxPath string) ([]UploadedFile, error) {
+	docx, err := os.ReadFile(docxPath)
 	if err != nil {
-		return nil, fmt.Errorf("read markdown for upload: %w", err)
+		return nil, fmt.Errorf("read docx for upload: %w", err)
 	}
-
-	return c.UploadFiles(ctx, []File{
-		{Name: date + ".md", ContentType: "text/markdown; charset=utf-8", Data: md},
-	})
+	files := []File{
+		{Name: date + ".docx", ContentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", Data: docx},
+	}
+	pdfPath := strings.TrimSuffix(docxPath, filepath.Ext(docxPath)) + ".pdf"
+	if pdf, err := os.ReadFile(pdfPath); err == nil {
+		files = append(files, File{Name: date + ".pdf", ContentType: "application/pdf", Data: pdf})
+	} else if !os.IsNotExist(err) {
+		return nil, fmt.Errorf("read pdf for upload: %w", err)
+	}
+	return c.UploadFiles(ctx, files)
 }
 
 // UploadFiles uploads each file into the configured folder, updating any

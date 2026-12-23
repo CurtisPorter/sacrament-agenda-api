@@ -1,0 +1,148 @@
+[
+  {
+    "paragraph_index": 0,
+    "text_preview": "Sacrament Meeting AgendaDate:  ________________",
+    "fields": [
+      { "key": "date", "mode": "replace_underscore_or_overlay", "anchor": "Date:" }
+    ]
+  },
+  {
+    "paragraph_index": 2,
+    "text_preview": "Presiding: __________________________________Conducting: _______________________________",
+    "fields": [
+      { "key": "presiding", "anchor": "Presiding:" },
+      { "key": "conducting", "anchor": "Conducting:" }
+    ]
+  },
+  {
+    "paragraph_index": 3,
+    "text_preview": "Organist: ___________________________________Music Leader: _____________________________",
+    "fields": [
+      { "key": "organist", "anchor": "Organist:" },
+      { "key": "music_leader", "anchor": "Music Leader:" }
+    ]
+  },
+  {
+    "paragraph_index": 4,
+    "text_preview": "Visiting Authorities: _________________________________________________________________________",
+    "fields": [
+      { "key": "visiting_authorities", "anchor": "Visiting Authorities:" }
+    ]
+  },
+  {
+    "paragraph_index": 7,
+    "text_preview": "Announcements: (Direct members to announcements in the weekly communication email) _________________",
+    "fields": [
+      { "key": "announcements", "anchor": "Announcements:" }
+    ]
+  },
+  {
+    "paragraph_index": 8,
+    "text_preview": "____________________________________________________________________________________________________________________________________________",
+    "fields": [
+      { "key": "announcements_continued", "anchor": "line_8" }
+    ]
+  },
+  {
+    "paragraph_index": 9,
+    "text_preview": "Opening Hymn: ________________________________________________________ Number: ___________",
+    "fields": [
+      { "key": "opening_hymn", "anchor": "Opening Hymn:" },
+      { "key": "opening_hymn_number", "anchor": "Number:" }
+    ]
+  },
+  {
+    "paragraph_index": 10,
+    "text_preview": "Invocation: ________________________________________________________________ ",
+    "fields": [
+      { "key": "invocation", "anchor": "Invocation:" }
+    ]
+  },
+  {
+    "paragraph_index": 13,
+    "text_preview": "Releases: “We have released the following individuals.”____________________ From ________________________________________ From ________________________________________ From ________________________________________ From ________________________________________ From ________________________________________ From ____________________ “We propose that they be given a vote of thanks for their service.  Those who wish to express appreciation may manifest it by the uplifted hand.”Sustainings: “The following individuals have been called and we propose that they be sustained.”___________________ To ________________________________________ To ________________________________________ To ________________________________________ To ________________________________________ To ________________________________________ To _____________________“Those in favor may manifest it by the uplifted hand.”Pause for sustaining vote from the congregation“Those opposed, if any, may manifest it.  If there are any who are opposed who are participating through the broadcast, we invite you to contact a member of the bishopric today.”Invite those sustained to come to the Bishop’s office immediately after the block to be set apart.",
+    "fields": [
+      {
+        "key": "releases",
+        "type": "array_of_objects",
+        "max_slots": 6,
+        "fields": ["name", "calling"]
+      },
+      {
+        "key": "sustainings",
+        "type": "array_of_objects",
+        "max_slots": 6,
+        "fields": ["name", "calling"]
+      }
+    ]
+  },
+  {
+    "paragraph_index": 27,
+    "text_preview": "Memberships Received: “We have received the membership records for the following individuals.Please stand as your name is read.”____________",
+    "fields": [
+      { "key": "memberships_received", "type": "array_of_strings", "max_slots": 3 }
+    ]
+  },
+  {
+    "paragraph_index": 29,
+    "text_preview": "Ordinances & Recognition (AP or YW presidencies, Baptisms, Confirmations, Baby Blessings):_____________________\t____________________________",
+    "fields": [
+      { "key": "ordinances_recognition", "type": "array_of_strings", "max_slots": 4 }
+    ]
+  },
+  {
+    "paragraph_index": 37,
+    "text_preview": "Stake Business: _______________________________________________________________________­­­­­­­­­­­­­­­­­____",
+    "fields": [
+      { "key": "stake_business", "anchor": "Stake Business:" }
+    ]
+  },
+  {
+    "paragraph_index": 39,
+    "text_preview": "Sacrament Hymn: _________________________________________________________ Number: ________",
+    "fields": [
+      { "key": "sacrament_hymn", "anchor": "Sacrament Hymn:" },
+      { "key": "sacrament_hymn_number", "anchor": "Number:" }
+    ]
+  },
+  {
+    "paragraph_index": 64,
+    "text_preview": "Closing Hymn: __________________________________________________________ Number: __________",
+    "fields": [
+      { "key": "closing_hymn", "anchor": "Closing Hymn:" },
+      { "key": "closing_hymn_number", "anchor": "Number:" }
+    ]
+  },
+  {
+    "paragraph_index": 66,
+    "text_preview": "Benediction: ______________________________________________________________________________ ",
+    "fields": [
+      { "key": "benediction", "anchor": "Benediction:" }
+    ]
+  },
+  {
+    "paragraph_index": 49,
+    "text_preview": "____________________________________________________",
+    "fields": [{ "key": "first_speakers[0]" }]
+  },
+  {
+    "paragraph_index": 50,
+    "text_preview": "____________________________________________________",
+    "fields": [{ "key": "first_speakers[1]" }]
+  },
+  {
+    "paragraph_index": 57,
+    "text_preview": "____________________________________________________",
+    "fields": [{ "key": "second_speakers[0]" }]
+  },
+  {
+    "paragraph_index": 58,
+    "text_preview": "____________________________________________________",
+    "fields": [{ "key": "second_speakers[1]" }]
+  },
+  {
+    "paragraph_index": 59,
+    "text_preview": "____________________________________________________",
+    "fields": [{ "key": "second_speakers[2]" }]
+  }
+]

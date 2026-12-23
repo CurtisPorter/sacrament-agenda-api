@@ -17,6 +17,7 @@ type Config struct {
 	AppName       string
 	DataDir       string
 	TemplatePath  string
+	SofficePath   string
 	Port          string
 	Timeout       string
 	Debug         bool
@@ -42,7 +43,8 @@ func Load() (Config, error) {
 		SiteURL:       os.Getenv("OPENROUTER_SITE_URL"),
 		AppName:       os.Getenv("OPENROUTER_APP_NAME"),
 		DataDir:       envDefault("DATA_DIR", "./data"),
-		TemplatePath:  envDefault("TEMPLATE_PATH", "./sacrament_meeting_agenda_template.md"),
+		TemplatePath:  envDefault("TEMPLATE_PATH", "./Sacrament_Meeting_Agenda_hybrid.docx"),
+		SofficePath:   os.Getenv("SOFFICE_PATH"),
 		Port:          envDefault("PORT", "8080"),
 		Timeout:       envDefault("OPENROUTER_TIMEOUT", "60s"),
 		Debug:         envBool("DEBUG") || strings.EqualFold(strings.TrimSpace(os.Getenv("LOG_LEVEL")), "debug"),

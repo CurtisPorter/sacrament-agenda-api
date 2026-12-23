@@ -3,6 +3,7 @@ package api
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,7 +27,7 @@ type Extractor interface {
 
 // DriveSyncer pushes saved program files to an external destination.
 type DriveSyncer interface {
-	SyncProgram(ctx context.Context, date, mdPath string) ([]drive.UploadedFile, error)
+	SyncProgram(ctx context.Context, date, docxPath string) ([]drive.UploadedFile, error)
 }
 
 // Handler serves the program endpoints.
@@ -41,7 +42,8 @@ type Handler struct {
 
 type createResponse struct {
 	Date       string               `json:"date" doc:"Resolved meeting date in YYYY-MM-DD form"`
-	File       string               `json:"file" doc:"Path of the markdown file that was written"`
+	File       string               `json:"file" doc:"Path of the filled .docx file that was written"`
+	PDFFile    string               `json:"pdf_file" doc:"Path of the exported .pdf file for printing"`
 	JSONFile   string               `json:"json_file" doc:"Path of the JSON file that was written"`
 	Created    bool                 `json:"created" doc:"True when the file was created from the template"`
 	Extracted  program.Program      `json:"extracted" doc:"Structured details extracted by the agent (patch)"`
@@ -51,9 +53,11 @@ type createResponse struct {
 }
 
 type getResponse struct {
-	Date     string `json:"date" doc:"Meeting date from the URL"`
-	File     string `json:"file" doc:"Path of the markdown file"`
-	Markdown string `json:"markdown" doc:"Current markdown agenda for the date"`
+	Date       string `json:"date" doc:"Meeting date from the URL"`
+	File       string `json:"file" doc:"Path of the filled .docx file"`
+	PDFFile    string `json:"pdf_file" doc:"Path of the exported .pdf file"`
+	DocxBase64 string `json:"docx_base64" doc:"Base64-encoded contents of the filled .docx file"`
+	PDFBase64  string `json:"pdf_base64,omitempty" doc:"Base64-encoded contents of the exported .pdf file"`
 }
 
 type getProgramResponse struct {
@@ -106,7 +110,7 @@ var endpoints = []endpoint{
 		Path:               "/api/programs",
 		OperationID:        "createOrUpdateProgram",
 		Summary:            "Create or update a program",
-		Description:        "Extracts program details from free-form text and writes them to the dated markdown file. The date is inferred from a date mentioned in the text, or defaults to the nearest upcoming Sunday. Creates the file from the template when it does not exist; otherwise updates only the supplied fields.",
+		Description:        "Extracts program details from free-form text and writes them to the dated .docx file using the Word template, then exports a .pdf for printing. The date is inferred from a date mentioned in the text, or defaults to the nearest upcoming Sunday. Creates the file from the template when it does not exist; otherwise updates only the supplied fields.",
 		Handler:            "program.create",
 		Request:            "",
 		RequestContentType: "text/plain",
@@ -121,7 +125,7 @@ var endpoints = []endpoint{
 		Path:            "/api/programs/{date}",
 		OperationID:     "getProgram",
 		Summary:         "Read a program",
-		Description:     "Returns the current markdown agenda for the given date.",
+		Description:     "Returns the current filled .docx and exported .pdf for the given date (paths and base64 contents).",
 		Handler:         "program.get",
 		Response:        getResponse{},
 		SuccessStatuses: []int{http.StatusOK},
@@ -290,6 +294,7 @@ func (h *Handler) CreateOrUpdate(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, status, createResponse{
 		Date:       date,
 		File:       path,
+		PDFFile:    h.Store.PDFPath(date),
 		JSONFile:   h.Store.JSONPath(date),
 		Created:    created,
 		Extracted:  p,
@@ -307,7 +312,7 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	doc, exists, err := h.Store.Read(date)
+	docx, exists, err := h.Store.ReadDocx(date)
 	if err != nil {
 		log.Printf("read program %s: %v", date, err)
 		writeError(w, http.StatusInternalServerError, "could not read program")
@@ -317,7 +322,22 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, fmt.Sprintf("no program for %s", date))
 		return
 	}
-	writeJSON(w, http.StatusOK, getResponse{Date: date, File: h.Store.Path(date), Markdown: doc})
+	pdf, _, err := h.Store.ReadPDF(date)
+	if err != nil {
+		log.Printf("read program pdf %s: %v", date, err)
+		writeError(w, http.StatusInternalServerError, "could not read program pdf")
+		return
+	}
+	resp := getResponse{
+		Date:       date,
+		File:       h.Store.Path(date),
+		PDFFile:    h.Store.PDFPath(date),
+		DocxBase64: base64.StdEncoding.EncodeToString(docx),
+	}
+	if len(pdf) > 0 {
+		resp.PDFBase64 = base64.StdEncoding.EncodeToString(pdf)
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 // GetData handles GET /api/programs/{date}/data.

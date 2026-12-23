@@ -15,13 +15,13 @@ ARG GID=1000
 ENV UID=$UID
 ENV GID=$GID
 
-RUN apk add --no-cache ca-certificates su-exec \
+RUN apk add --no-cache ca-certificates su-exec libreoffice font-liberation \
     && addgroup -g "$GID" app \
     && adduser -D -u "$UID" -G app app
 
 WORKDIR /app
 COPY --from=build /out/sacrament-program ./sacrament-program
-COPY sacrament_meeting_agenda_template.md ./sacrament_meeting_agenda_template.md
+COPY Sacrament_Meeting_Agenda_hybrid.docx ./Sacrament_Meeting_Agenda_hybrid.docx
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh && mkdir -p data
 

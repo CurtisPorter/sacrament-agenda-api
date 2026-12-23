@@ -46,8 +46,8 @@ func TestMergePreservesExistingFields(t *testing.T) {
 
 func TestStoreSaveMergesAndWritesJSON(t *testing.T) {
 	dir := t.TempDir()
-	template := filepath.Join(dir, "template.md")
-	b, err := os.ReadFile("../../sacrament_meeting_agenda_template.md")
+	template := filepath.Join(dir, "template.docx")
+	b, err := os.ReadFile("../../Sacrament_Meeting_Agenda_hybrid.docx")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,13 +58,22 @@ func TestStoreSaveMergesAndWritesJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	store.ConvertPDF = func(docxPath, pdfPath string) error {
+		if _, err := os.Stat(docxPath); err != nil {
+			return err
+		}
+		return os.WriteFile(pdfPath, []byte("%PDF-1.7\n"), 0o644)
+	}
 
-	_, created, merged, err := store.Save("2026-12-27", Program{Sequence: []ProgramItem{{Kind: "speaker", Name: "Ann Lee"}}})
+	path, created, merged, err := store.Save("2026-12-27", Program{Sequence: []ProgramItem{{Kind: "speaker", Name: "Ann Lee"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !created {
 		t.Error("expected created")
+	}
+	if path != filepath.Join(store.Dir, "2026-12-27.docx") {
+		t.Errorf("path = %q", path)
 	}
 	if len(merged.Sequence) != 1 {
 		t.Fatalf("merged sequence = %+v", merged.Sequence)
@@ -86,6 +95,18 @@ func TestStoreSaveMergesAndWritesJSON(t *testing.T) {
 
 	if _, err := os.Stat(store.JSONPath("2026-12-27")); err != nil {
 		t.Fatalf("json not saved: %v", err)
+	}
+	if _, err := os.Stat(store.Path("2026-12-27")); err != nil {
+		t.Fatalf("docx not saved: %v", err)
+	}
+	if _, err := os.Stat(store.PDFPath("2026-12-27")); err != nil {
+		t.Fatalf("pdf not saved: %v", err)
+	}
+	if docx, ok, err := store.ReadDocx("2026-12-27"); err != nil || !ok || len(docx) == 0 {
+		t.Fatalf("read docx exists=%v err=%v len=%d", ok, err, len(docx))
+	}
+	if pdf, ok, err := store.ReadPDF("2026-12-27"); err != nil || !ok || len(pdf) == 0 {
+		t.Fatalf("read pdf exists=%v err=%v len=%d", ok, err, len(pdf))
 	}
 }
 

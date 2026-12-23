@@ -97,8 +97,11 @@ func ValidateDate(s string) error {
 	return nil
 }
 
-// DateFileName returns the markdown filename used for a date.
-func DateFileName(date string) string { return date + ".md" }
+// DateFileName returns the .docx filename used for a date.
+func DateFileName(date string) string { return date + ".docx" }
+
+// PDFFileName returns the .pdf filename used for a date.
+func PDFFileName(date string) string { return date + ".pdf" }
 
 // IsZero reports whether p carries no meaningful program content.
 func (p Program) IsZero() bool {

@@ -154,7 +154,7 @@ func TestUploadFilesCreatesThenUpdatesAndCachesToken(t *testing.T) {
 	}
 }
 
-func TestSyncProgramUploadsOnlyMarkdown(t *testing.T) {
+func TestSyncProgramUploadsDocxAndPDF(t *testing.T) {
 	created := []string{}
 	var mu sync.Mutex
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -194,8 +194,11 @@ func TestSyncProgramUploadsOnlyMarkdown(t *testing.T) {
 	defer srv.Close()
 
 	dir := t.TempDir()
-	mdPath := filepath.Join(dir, "2026-12-27.md")
-	if err := os.WriteFile(mdPath, []byte("# Sacrament"), 0o644); err != nil {
+	docxPath := filepath.Join(dir, "2026-12-27.docx")
+	if err := os.WriteFile(docxPath, []byte("PK-docx"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "2026-12-27.pdf"), []byte("%PDF-1.7"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "2026-12-27.json"), []byte(`{"date":"2026-12-27"}`), 0o644); err != nil {
@@ -207,15 +210,15 @@ func TestSyncProgramUploadsOnlyMarkdown(t *testing.T) {
 	c.TokenURL = srv.URL + "/token"
 	c.HTTP = srv.Client()
 
-	files, err := c.SyncProgram(context.Background(), "2026-12-27", mdPath)
+	files, err := c.SyncProgram(context.Background(), "2026-12-27", docxPath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) != 1 || files[0].Name != "2026-12-27.md" {
+	if len(files) != 2 || files[0].Name != "2026-12-27.docx" || files[1].Name != "2026-12-27.pdf" {
 		t.Errorf("files = %+v", files)
 	}
-	if len(created) != 1 || created[0] != "2026-12-27.md" {
-		t.Errorf("uploaded = %v, want only markdown", created)
+	if len(created) != 2 || created[0] != "2026-12-27.docx" || created[1] != "2026-12-27.pdf" {
+		t.Errorf("uploaded = %v, want docx and pdf", created)
 	}
 }
 

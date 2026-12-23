@@ -1,12 +1,16 @@
 # Sacrament Program API
 
 A small Go HTTP service that accepts free-form text about a sacrament meeting, asks an
-OpenRouter model to extract structured details, and fills a markdown agenda in `./data`.
+OpenRouter model to extract structured details, and fills the Word agenda template
+`Sacrament_Meeting_Agenda_hybrid.docx` in `./data`.
 
-If no file exists for the request date, a copy of
-`sacrament_meeting_agenda_template.md` is created and filled in. If one already exists,
-the new details are merged into the saved program state (JSON) and the markdown is
-re-rendered; details not mentioned in the new request are preserved.
+If no file exists for the request date, a filled copy of
+`Sacrament_Meeting_Agenda_hybrid.docx` is created, then exported to `.pdf` with
+LibreOffice headless for printing. If one already exists, the new details are merged into
+the saved program state (JSON) and the `.docx`/`.pdf` are re-rendered from the untouched
+template; details not mentioned in the new request are preserved. Fields that are not
+provided are skipped so the template's original underscore lines remain printable for
+pencil entry.
 
 ## Running
 
@@ -29,8 +33,9 @@ The API listens on `:8080` by default.
 | `OPENROUTER_TIMEOUT` | `60s` | Per-request timeout to the model |
 | `OPENROUTER_SITE_URL` | empty | Sent as `HTTP-Referer` for OpenRouter rankings |
 | `OPENROUTER_APP_NAME` | empty | Sent as `X-Title` |
-| `DATA_DIR` | `./data` | Directory for dated markdown files |
-| `TEMPLATE_PATH` | `./sacrament_meeting_agenda_template.md` | Template used for new dates |
+| `DATA_DIR` | `./data` | Directory for dated `.docx`, `.pdf` and `.json` files |
+| `TEMPLATE_PATH` | `./Sacrament_Meeting_Agenda_hybrid.docx` | Non-destructive `.docx` template used for new dates |
+| `SOFFICE_PATH` | empty | Optional path to the LibreOffice executable (otherwise `soffice`/`libreoffice` on `PATH`) |
 | `PORT` | `8080` | Listen port |
 | `DEBUG` | `false` | Log full incoming and outgoing request payloads with API keys masked (`LOG_LEVEL=debug` is also accepted) |
 | `GOOGLE_CLIENT_ID` | empty | Google OAuth client ID (enables Google Drive sync when all four Google variables are set) |
@@ -41,12 +46,11 @@ The API listens on `:8080` by default.
 ### Google Drive sync
 
 When the four `GOOGLE_*` variables are set, every successful `POST /api/programs`
-pushes `YYYY-MM-DD.md` into the configured Google Drive folder. Local JSON program
-files are not uploaded. Existing files with the same name in that folder are
-overwritten (updated in place) rather than duplicated. If the upload fails, the local
-files remain saved
-and the request returns `502` with an error explaining the Drive failure; retrying
-the request is safe.
+pushes `YYYY-MM-DD.docx` and `YYYY-MM-DD.pdf` into the configured Google Drive folder.
+Local JSON program files are not uploaded. Existing files with the same name in that
+folder are overwritten (updated in place) rather than duplicated. If the upload fails,
+the local files remain saved and the request returns `502` with an error explaining the
+Drive failure; retrying the request is safe.
 
 To set it up:
 
@@ -78,13 +82,16 @@ docker compose up -d --build
 The API and docs are then at `http://localhost:8080` and
 `http://localhost:8080/docs`.
 
-- Dated markdown files persist in the host's `./data` directory.
-- The template is mounted read-only from the host, so you can edit it without rebuilding.
+- Dated `.docx`, `.pdf` and `.json` files persist in the host's `./data` directory.
+- The `.docx` template is mounted read-only from the host, so you can edit it without rebuilding.
+- The runtime image includes LibreOffice headless so `.docx` files are exported to `.pdf` on save. On a host without Docker, install `libreoffice`/`soffice` locally.
 - `HOST_PORT` changes the published port. The container runs as `UID`/`GID` (default
   `1000`) and its entrypoint fixes ownership of `./data` before dropping privileges, so
   a Docker-created `./data` directory is writable. Set `UID`/`GID` in `.env` and rebuild
   if your host user differs.
 - `.env` is excluded from the image and used only for Compose variable interpolation.
+- `SOFFICE_PATH` can point to a specific LibreOffice binary if needed; inside the image
+  the default `soffice` from the installed `libreoffice` package is used.
 
 ## API
 
@@ -120,8 +127,8 @@ curl -X POST http://localhost:8080/api/programs \
 - The service looks for a date in the text (for example `2026-12-13`,
   `Sunday, Dec 13`, or `December 13, 2026`) and uses the year closest to today when the
   year is not stated. If no date is mentioned, it uses the nearest upcoming Sunday
-  (today when today is Sunday). The resolved date determines the filename
-  (`data/2026-12-27.md`) and cannot be overridden by the model.
+  (today when today is Sunday). The resolved date determines the filenames
+  (`data/2026-12-27.docx` and `data/2026-12-27.pdf`) and cannot be overridden by the model.
 
 The response includes the resolved date, the extracted patch, the merged program, file
 paths, and whether the file was newly created:
@@ -129,14 +136,16 @@ paths, and whether the file was newly created:
 ```json
 {
   "date": "2026-12-27",
-  "file": "data/2026-12-27.md",
+  "file": "data/2026-12-27.docx",
+  "pdf_file": "data/2026-12-27.pdf",
   "json_file": "data/2026-12-27.json",
   "created": true,
   "extracted": { "presiding": "Bishop Alan Reed", "...": "..." },
   "program": { "presiding": "Bishop Alan Reed", "...": "..." },
   "message": "created new program from template",
   "drive_files": [
-    { "name": "2026-12-27.md", "id": "...", "link": "https://drive.google.com/file/d/.../view" }
+    { "name": "2026-12-27.docx", "id": "...", "link": "https://drive.google.com/file/d/.../view" },
+    { "name": "2026-12-27.pdf", "id": "...", "link": "https://drive.google.com/file/d/.../view" }
   ]
 }
 ```
@@ -145,12 +154,13 @@ paths, and whether the file was newly created:
 
 ### `GET /api/programs/{date}`
 
-Returns the current markdown for that date, or `404` if none exists.
+Returns the current `.docx` and `.pdf` for that date as file paths plus base64-encoded
+contents, or `404` if none exists.
 
 ### `GET /api/programs/{date}/data`
 
 Returns the current structured program data (JSON) for that date, or `404` if none exists.
-This is the stored source-of-truth data used to render the markdown.
+This is the stored source-of-truth data used to render the `.docx` and `.pdf`.
 
 ### `GET /api/healthz`
 
@@ -190,7 +200,7 @@ go generate ./...   # or: make generate
 | Ward business | Announcements, Sustainings, Releases, Membership Records, Ordinances |
 | Stake business | **Stake Business** |
 | Visiting authorities | **Visiting Authorities** |
-| Anything else | Notes section appended near the end |
+| Anything else | Stored in `notes` JSON (the hybrid Word template has no dedicated notes slot) |
 
 The model is forced to call a `record_sacrament_program` tool whose JSON schema mirrors
 the fields above. Empty fields are treated as "not provided".
@@ -218,19 +228,29 @@ For ordered input, the extracted `sequence` looks like this:
 ## Update behavior
 
 - Structured state is saved as `data/YYYY-MM-DD.json` (source of truth) and rendered to
-  `data/YYYY-MM-DD.md`.
+  `data/YYYY-MM-DD.docx`, then exported to `data/YYYY-MM-DD.pdf` with LibreOffice headless.
 - Fields present in a request replace the corresponding values; fields absent from a
-  request are left untouched.
-- Repeated lists/tables (announcements, sustainings, releases, membership records,
-  ordinances, visiting authorities) are replaced as a whole when new items are supplied.
+  request are left untouched in both the JSON and the printed template.
+- The `.docx` template is never modified; each render starts from a fresh copy and only
+  replaces populated underscore slots. Missing/null/empty values leave the original
+  underscore lines intact for pencil entry.
+- Repeated lists (announcements, sustainings, releases, membership records, ordinances,
+  visiting authorities) are replaced as a whole when new items are supplied and are
+  written into the template's repeating slots up to the template capacity (6 calling
+  lines per releases/sustainings block, 3 membership rows with two names each, 4
+  ordinance rows with two entries each, 2 first-speaker slots, 1 intermediate item slot,
+  and 3 second-speaker slots).
 - `sequence` (the ordered speaker/musical program) is patched: the agent is given the
   current saved program and asked to return the complete final sequence when changing it.
   As a safety net, a purely-additive update (only new items) is appended instead of
   replacing the existing sequence.
 - If the notes mention a fast and testimony meeting, the regular-program option is
   removed; otherwise a regular program removes the fast and testimony option.
-- After each create or update, the saved markdown file is pushed to the configured
-  Google Drive folder (see [Google Drive sync](#google-drive-sync)).
+- After each create or update, the saved `.docx` and `.pdf` files are pushed to the
+  configured Google Drive folder (see [Google Drive sync](#google-drive-sync)).
+- `agenda_field_map.json` documents the paragraph/slot mapping used for the Word
+  template. `notes` and `meeting_type` have no dedicated slot in the hybrid form; the
+  hybrid form intentionally keeps both regular-program and fast-and-testimony blocks.
 
 ## Development
 

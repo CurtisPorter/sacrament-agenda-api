@@ -31,6 +31,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	store.SofficePath = cfg.SofficePath
 
 	extractor := agent.New(cfg.OpenRouterKey, cfg.BaseURL, cfg.Model, cfg.SiteURL, cfg.AppName, cfg.Timeout)
 	extractor.Debug = cfg.Debug

@@ -12,7 +12,8 @@ services:
     environment:
       PORT: "8080"
       DATA_DIR: /app/data
-      TEMPLATE_PATH: /app/sacrament_meeting_agenda_template.md
+      TEMPLATE_PATH: /app/Sacrament_Meeting_Agenda_hybrid.docx
+      SOFFICE_PATH: "${SOFFICE_PATH:-}"
       API_KEY: "${API_KEY:?Set API_KEY in .env or your shell}"
       OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:?Set OPENROUTER_API_KEY in .env or your shell}"
       OPENROUTER_MODEL: "${OPENROUTER_MODEL:-openai/gpt-4o-mini}"
@@ -28,7 +29,7 @@ services:
       GOOGLE_DRIVE_FOLDER_ID: "${GOOGLE_DRIVE_FOLDER_ID:-}"
     volumes:
       - ./data:/app/data
-      - ./sacrament_meeting_agenda_template.md:/app/sacrament_meeting_agenda_template.md:ro
+      - ./Sacrament_Meeting_Agenda_hybrid.docx:/app/Sacrament_Meeting_Agenda_hybrid.docx:ro
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8080/api/healthz"]
       interval: 30s
