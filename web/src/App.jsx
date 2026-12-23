@@ -50,7 +50,7 @@ export default function App() {
         <h1>Sacrament Program</h1>
         <p>
           Enter the meeting details as free text. The date is inferred from the text,
-          or defaults to the next Sunday. <a href="/docs">API docs</a>
+          or defaults to the next Sunday.
         </p>
       </header>
 
