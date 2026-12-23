@@ -185,6 +185,45 @@ func TestExtractDebugLogsFullPayloadWithMaskedKey(t *testing.T) {
 	}
 }
 
+func TestExtractDoesNotPutPresidingPersonInConducting(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		// Simulate the model confusing the two roles for a short presiding-only note.
+		_, _ = io.WriteString(w, `{"choices":[{"message":{"content":"{\"conducting\":\"Bishop Porter\"}"}}]}`)
+	}))
+	defer srv.Close()
+
+	c := New("key", srv.URL, "model", "", "", "5s")
+	p, err := c.Extract(context.Background(), "2026-12-27", "Bishop Porter is presiding", nil, program.Program{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Presiding != "Bishop Porter" {
+		t.Errorf("presiding = %q, want Bishop Porter", p.Presiding)
+	}
+	if p.Conducting != "" {
+		t.Errorf("conducting = %q, want empty", p.Conducting)
+	}
+}
+
+func TestExtractDoesNotPutConductingPersonInPresiding(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"choices":[{"message":{"content":"{\"presiding\":\"Sister Jones\"}"}}]}`)
+	}))
+	defer srv.Close()
+
+	c := New("key", srv.URL, "model", "", "", "5s")
+	p, err := c.Extract(context.Background(), "2026-12-27", "Sister Jones is conducting", nil, program.Program{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Conducting != "Sister Jones" {
+		t.Errorf("conducting = %q, want Sister Jones", p.Conducting)
+	}
+	if p.Presiding != "" {
+		t.Errorf("presiding = %q, want empty", p.Presiding)
+	}
+}
+
 func TestExtractFallsBackToJSONContent(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, "{\"choices\":[{\"message\":{\"content\":\"```json\\n{\\\"conducting\\\":\\\"Sam Hall\\\"}\\n```\"}}]}")

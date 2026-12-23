@@ -4,3 +4,5 @@ data/
 README.md
 *.test
 sacrament-program
+web/node_modules
+web/dist

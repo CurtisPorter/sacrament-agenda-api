@@ -10,6 +10,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -32,6 +33,7 @@ Return the information by calling the ` + toolName + ` tool. Rules:
 - Use only names, titles, numbers and other details explicitly present in the input. Never invent them.
 - Use empty strings / empty arrays for details that are not stated. Do not copy placeholder underscores.
 - "Invocation" means the opening prayer and "Benediction" means the closing prayer.
+- "presiding" and "conducting" are distinct fields. If someone "presides" or "is presiding" (for example, "Bishop Porter is presiding"), put that person in "presiding". Put someone in "conducting" only when the notes say they "conduct" or "are conducting". Never put a presiding-only person in "conducting".
 - "Organist" is the person accompanying on the organ; "music_leader" is the music leader if one is named.
 - For hymns, separate the hymn name/title from its number when both are given.
 - The program after the sacrament hymn and before the closing hymn is represented by "sequence" only. Put speakers and musical/intermediate items in "sequence" in the exact order they occur.
@@ -185,7 +187,68 @@ func (c *Client) Extract(ctx context.Context, date, text string, parts map[strin
 		return program.Program{}, fmt.Errorf("decode extracted program: %w; raw: %.200s", err, arguments)
 	}
 	p.Date = date
+	normalizeRoleConfusion(&p, text, parts)
 	return p, nil
+}
+
+// normalizeRoleConfusion guards against the model swapping "presiding" and
+// "conducting" for simple notes such as "Bishop Porter is presiding". It only
+// moves a name when the source text explicitly associates that name with the
+// other role and not with the role the model chose.
+func normalizeRoleConfusion(p *program.Program, text string, parts map[string]string) {
+	if p == nil {
+		return
+	}
+	var input strings.Builder
+	input.WriteString(text)
+	keys := make([]string, 0, len(parts))
+	for k := range parts {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		input.WriteString("\n")
+		input.WriteString(k)
+		input.WriteString(": ")
+		input.WriteString(parts[k])
+	}
+	lower := strings.ToLower(strings.Join(strings.Fields(input.String()), " "))
+	norm := func(s string) string {
+		return strings.ToLower(strings.Join(strings.Fields(s), " "))
+	}
+
+	if p.Presiding == "" && p.Conducting != "" {
+		n := norm(p.Conducting)
+		if n != "" && mentionsRole(lower, n, `presid\w*`) && !mentionsRole(lower, n, `conduct\w*`) {
+			p.Presiding = p.Conducting
+			p.Conducting = ""
+		}
+	}
+	if p.Conducting == "" && p.Presiding != "" {
+		n := norm(p.Presiding)
+		if n != "" && mentionsRole(lower, n, `conduct\w*`) && !mentionsRole(lower, n, `presid\w*`) {
+			p.Conducting = p.Presiding
+			p.Presiding = ""
+		}
+	}
+	if p.Presiding != "" && p.Conducting != "" && norm(p.Presiding) == norm(p.Conducting) {
+		n := norm(p.Presiding)
+		if mentionsRole(lower, n, `presid\w*`) && !mentionsRole(lower, n, `conduct\w*`) {
+			p.Conducting = ""
+		} else if mentionsRole(lower, n, `conduct\w*`) && !mentionsRole(lower, n, `presid\w*`) {
+			p.Presiding = ""
+		}
+	}
+}
+
+func mentionsRole(input, name, rolePattern string) bool {
+	q := regexp.QuoteMeta(name)
+	forward := regexp.MustCompile(`(?i)\b` + q + `\b[^.;\n]{0,40}?\b` + rolePattern)
+	if forward.MatchString(input) {
+		return true
+	}
+	backward := regexp.MustCompile(`(?i)\b` + rolePattern + `[^.;\n]{0,20}?\b` + q + `\b`)
+	return backward.MatchString(input)
 }
 
 func userPrompt(date, text string, parts map[string]string, existing program.Program) string {
@@ -336,8 +399,8 @@ func schema() map[string]any {
 	return map[string]any{
 		"type": "object",
 		"properties": map[string]any{
-			"presiding":            str("Who presides over the meeting"),
-			"conducting":           str("Who conducts the meeting"),
+			"presiding":            str("Who presides over the meeting; someone described as presiding/presides belongs here, not in conducting"),
+			"conducting":           str("Who conducts the meeting; only someone described as conducting/conducts"),
 			"organist":             str("Who accompanies on the organ"),
 			"music_leader":         str("Music leader, if stated"),
 			"visiting_authorities": arr(str("Visiting authority name"), "Visiting authorities"),

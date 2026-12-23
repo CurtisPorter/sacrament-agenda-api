@@ -4,13 +4,16 @@ REMOTE_USER := cdp
 REMOTE_HOST := rosie
 REMOTE_DIR  := /home/cdp/docker/$(APP_NAME)
 
-.PHONY: run build test generate deploy
+.PHONY: run build test generate deploy ui
 
-run:
+run: ui
 	go run .
 
-build:
+build: ui
 	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o $(BINARY_PATH) .
+
+ui:
+	cd web && npm ci && npm run build
 
 test:
 	go test ./...

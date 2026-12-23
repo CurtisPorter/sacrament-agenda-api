@@ -2,3 +2,6 @@ data/
 .env
 sacrament-program
 *.test
+web/node_modules/
+web/dist/*
+!web/dist/.gitkeep

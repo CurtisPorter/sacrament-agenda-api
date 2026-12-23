@@ -1,3 +1,12 @@
+# Frontend build stage
+FROM node:20-alpine AS frontend
+
+WORKDIR /src/web
+COPY web/package*.json ./
+RUN npm ci
+COPY web/ ./
+RUN npm run build
+
 # Build stage
 FROM golang:1.22-alpine AS build
 
@@ -5,6 +14,7 @@ WORKDIR /src
 COPY go.mod ./
 RUN go mod download
 COPY . .
+COPY --from=frontend /src/web/dist ./web/dist
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/sacrament-program .
 
 # Runtime stage

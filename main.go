@@ -19,6 +19,7 @@ import (
 	"sacrament-program/internal/config"
 	"sacrament-program/internal/drive"
 	"sacrament-program/internal/program"
+	"sacrament-program/web"
 )
 
 func main() {
@@ -42,6 +43,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	api.Register(mux, handler)
+	mux.Handle("GET /", web.Handler())
 
 	var root http.Handler = api.RequireAPIKey(cfg.APIKey, mux)
 	if cfg.Debug {

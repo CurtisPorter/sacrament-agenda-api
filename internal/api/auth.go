@@ -24,6 +24,9 @@ func RequireAPIKey(key string, next http.Handler) http.Handler {
 }
 
 func isPublicPath(path string) bool {
+	if path == "/" || strings.HasPrefix(path, "/assets/") || path == "/favicon.svg" {
+		return true
+	}
 	switch path {
 	case "/api/healthz", "/docs", specURL:
 		return true

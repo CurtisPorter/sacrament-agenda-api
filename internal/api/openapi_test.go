@@ -12,10 +12,13 @@ func TestAPIKeyRequired(t *testing.T) {
 	h, _ := newTestHandler(t)
 	mux := http.NewServeMux()
 	Register(mux, h)
+	mux.HandleFunc("GET /", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
 	wrapped := RequireAPIKey("secret", mux)
 
 	// Public routes should be accessible without a key.
-	for _, path := range []string{"/api/healthz", "/docs", "/docs/openapi.json"} {
+	for _, path := range []string{"/", "/assets/index.js", "/favicon.svg", "/api/healthz", "/docs", "/docs/openapi.json"} {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
 		rec := httptest.NewRecorder()
 		wrapped.ServeHTTP(rec, req)

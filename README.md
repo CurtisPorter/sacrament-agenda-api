@@ -20,7 +20,20 @@ export OPENROUTER_API_KEY="sk-or-..."
 go run .
 ```
 
-The API listens on `:8080` by default.
+The API listens on `:8080` by default. Open `http://localhost:8080/` for the
+React UI: enter your API key and the meeting details, then submit.
+
+The UI is built with Vite from `web/`. `make run` builds it before starting the
+server; to build it yourself:
+
+```bash
+cd web
+npm install
+npm run build
+```
+
+For frontend development with hot reload, run the Go server and `npm run dev` in
+`web/` (Vite proxies `/api` and `/docs` to `:8080`).
 
 ### Configuration
 
@@ -79,12 +92,13 @@ cp .env.example .env      # set API_KEY and OPENROUTER_API_KEY
 docker compose up -d --build
 ```
 
-The API and docs are then at `http://localhost:8080` and
-`http://localhost:8080/docs`.
+The UI, API and docs are then at `http://localhost:8080`,
+`http://localhost:8080/docs` and `http://localhost:8080/docs/openapi.json`.
 
 - Dated `.docx`, `.pdf` and `.json` files persist in the host's `./data` directory.
 - The `.docx` template is mounted read-only from the host, so you can edit it without rebuilding.
 - The runtime image includes LibreOffice headless so `.docx` files are exported to `.pdf` on save. On a host without Docker, install `libreoffice`/`soffice` locally.
+- The multi-stage Docker build compiles the React UI with Node and embeds the result in the Go binary, so no separate frontend container is needed.
 - `HOST_PORT` changes the published port. The container runs as `UID`/`GID` (default
   `1000`) and its entrypoint fixes ownership of `./data` before dropping privileges, so
   a Docker-created `./data` directory is writable. Set `UID`/`GID` in `.env` and rebuild
@@ -258,8 +272,9 @@ For ordered input, the extracted `sequence` looks like this:
 gofmt -w .
 go vet ./...
 go test ./...
-go build ./...
-go generate ./...   # refresh docs/openapi.json
+go build ./...       # embeds web/dist, so build the UI first (make ui)
+go generate ./...    # refresh docs/openapi.json
 ```
 
-Or use `make test`, `make build`, and `make generate`.
+Or use `make test`, `make build`, `make ui`, and `make generate`. The UI source
+lives in `web/` (`src/App.jsx` is the page).
