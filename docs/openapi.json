@@ -2,7 +2,7 @@
   "components": {
     "securitySchemes": {
       "ApiKeyAuth": {
-        "description": "API key configured in the server's API_KEY environment variable.",
+        "description": "API key configured in the server's API_KEY or UI_API_KEY environment variable.",
         "in": "header",
         "name": "X-API-Key",
         "type": "apiKey"

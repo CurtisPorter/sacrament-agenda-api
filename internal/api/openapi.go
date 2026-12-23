@@ -108,7 +108,7 @@ func Spec() map[string]any {
 					"type":        "apiKey",
 					"in":          "header",
 					"name":        "X-API-Key",
-					"description": "API key configured in the server's API_KEY environment variable.",
+					"description": "API key configured in the server's API_KEY or UI_API_KEY environment variable.",
 				},
 			},
 		},

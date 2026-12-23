@@ -11,6 +11,11 @@ import (
 // DebugRequestLogger logs the full incoming request payload and headers with
 // the API key masked. It is intended only for opt-in debug mode.
 func DebugRequestLogger(apiKey string, next http.Handler) http.Handler {
+	return DebugRequestLoggerKeys([]string{apiKey}, next)
+}
+
+// DebugRequestLoggerKeys logs requests with all configured API keys masked.
+func DebugRequestLoggerKeys(apiKeys []string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body []byte
 		if r.Body != nil {
@@ -28,17 +33,23 @@ func DebugRequestLogger(apiKey string, next http.Handler) http.Handler {
 		}
 		log.Printf("debug: request %s %s headers=%v body=%s",
 			r.Method,
-			redactSecret(r.URL.RequestURI(), apiKey),
+			redactSecrets(r.URL.RequestURI(), apiKeys),
 			headers,
-			redactSecret(string(body), apiKey),
+			redactSecrets(string(body), apiKeys),
 		)
 		next.ServeHTTP(w, r)
 	})
 }
 
 func redactSecret(s, secret string) string {
-	if secret == "" {
-		return s
+	return redactSecrets(s, []string{secret})
+}
+
+func redactSecrets(s string, secrets []string) string {
+	for _, secret := range secrets {
+		if secret != "" {
+			s = strings.ReplaceAll(s, secret, "[REDACTED]")
+		}
 	}
-	return strings.ReplaceAll(s, secret, "[REDACTED]")
+	return s
 }

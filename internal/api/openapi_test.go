@@ -58,6 +58,33 @@ func TestAPIKeyRequired(t *testing.T) {
 	}
 }
 
+func TestSeparateUIAPIKeyAccepted(t *testing.T) {
+	h, _ := newTestHandler(t)
+	mux := http.NewServeMux()
+	Register(mux, h)
+	wrapped := RequireAPIKeys([]string{"backend", "ui"}, mux)
+
+	for _, tc := range []struct {
+		name string
+		key  string
+		want int
+	}{
+		{name: "backend key", key: "backend", want: http.StatusNotFound},
+		{name: "ui key", key: "ui", want: http.StatusNotFound},
+		{name: "wrong key", key: "other", want: http.StatusUnauthorized},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/api/programs/2026-12-27", nil)
+			req.Header.Set("X-API-Key", tc.key)
+			rec := httptest.NewRecorder()
+			wrapped.ServeHTTP(rec, req)
+			if rec.Code != tc.want {
+				t.Fatalf("status = %d, want %d", rec.Code, tc.want)
+			}
+		})
+	}
+}
+
 func TestSpecReflectsRoutesAndTypes(t *testing.T) {
 	spec := Spec()
 

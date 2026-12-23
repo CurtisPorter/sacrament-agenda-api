@@ -16,6 +16,7 @@ pencil entry.
 
 ```bash
 export API_KEY="your-secret-key"
+export UI_API_KEY="your-ui-secret-key"
 export OPENROUTER_API_KEY="sk-or-..."
 go run .
 ```
@@ -39,7 +40,8 @@ For frontend development with hot reload, run the Go server and `npm run dev` in
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `API_KEY` | required | Shared secret clients must send as `X-API-Key` (or `Authorization: Bearer ...`) |
+| `API_KEY` | required | Shared secret for backend/API clients, sent as `X-API-Key` (or `Authorization: Bearer ...`) |
+| `UI_API_KEY` | required | Separate shareable key for UI users, also accepted as `X-API-Key` (or `Authorization: Bearer ...`) |
 | `OPENROUTER_API_KEY` | required | OpenRouter API key |
 | `OPENROUTER_MODEL` | `openai/gpt-4o-mini` | Model used for extraction (tool calling required) |
 | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | OpenAI-compatible endpoint |
@@ -88,7 +90,7 @@ set, startup fails with a configuration error.
 ## Docker
 
 ```bash
-cp .env.example .env      # set API_KEY and OPENROUTER_API_KEY
+cp .env.example .env      # set API_KEY, UI_API_KEY and OPENROUTER_API_KEY
 docker compose up -d --build
 ```
 
@@ -112,8 +114,11 @@ The UI, API and docs are then at `http://localhost:8080`,
 All endpoints except `GET /api/healthz` require:
 
 ```
-X-API-Key: <your API_KEY>
+X-API-Key: <your API_KEY or UI_API_KEY>
 ```
+
+`API_KEY` is intended for backend/API clients and `UI_API_KEY` is the separate key
+you can share with people using the UI. Both authenticate all protected API routes.
 
 ### `POST /api/programs`
 

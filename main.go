@@ -45,9 +45,10 @@ func main() {
 	api.Register(mux, handler)
 	mux.Handle("GET /", web.Handler())
 
-	var root http.Handler = api.RequireAPIKey(cfg.APIKey, mux)
+	apiKeys := []string{cfg.APIKey, cfg.UIAPIKey}
+	var root http.Handler = api.RequireAPIKeys(apiKeys, mux)
 	if cfg.Debug {
-		root = api.DebugRequestLogger(cfg.APIKey, root)
+		root = api.DebugRequestLoggerKeys(apiKeys, root)
 	}
 
 	srv := &http.Server{

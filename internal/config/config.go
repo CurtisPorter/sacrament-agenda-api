@@ -10,6 +10,7 @@ import (
 // Config holds all runtime settings for the service.
 type Config struct {
 	APIKey        string
+	UIAPIKey      string
 	OpenRouterKey string
 	BaseURL       string
 	Model         string
@@ -37,6 +38,7 @@ func (c Config) GoogleDriveEnabled() bool {
 func Load() (Config, error) {
 	c := Config{
 		APIKey:        os.Getenv("API_KEY"),
+		UIAPIKey:      os.Getenv("UI_API_KEY"),
 		OpenRouterKey: os.Getenv("OPENROUTER_API_KEY"),
 		BaseURL:       envDefault("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1"),
 		Model:         envDefault("OPENROUTER_MODEL", "openai/gpt-4o-mini"),
@@ -57,6 +59,9 @@ func Load() (Config, error) {
 
 	if c.APIKey == "" {
 		return Config{}, fmt.Errorf("API_KEY is required")
+	}
+	if c.UIAPIKey == "" {
+		return Config{}, fmt.Errorf("UI_API_KEY is required")
 	}
 	if c.OpenRouterKey == "" {
 		return Config{}, fmt.Errorf("OPENROUTER_API_KEY is required")
