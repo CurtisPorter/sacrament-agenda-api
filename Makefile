@@ -1,10 +1,11 @@
 APP_NAME    := sacrament_program
 BINARY_PATH := bin/$(APP_NAME)
+IMAGE       := sacrament-program:latest
 REMOTE_USER := cdp
 REMOTE_HOST := rosie
 REMOTE_DIR  := /home/cdp/docker/$(APP_NAME)
 
-.PHONY: run build test generate deploy ui
+.PHONY: run build test generate deploy ui scan
 
 run: ui
 	go run .
@@ -25,3 +26,7 @@ deploy:
 	ssh $(REMOTE_USER)@$(REMOTE_HOST) "mkdir -p $(REMOTE_DIR)"
 	rsync -avz --exclude '.git' --exclude 'bin' ./ $(REMOTE_USER)@$(REMOTE_HOST):$(REMOTE_DIR)/
 	ssh $(REMOTE_USER)@$(REMOTE_HOST) "cd $(REMOTE_DIR) && docker compose up -d --build"
+
+scan:
+	docker compose build
+	grype $(IMAGE)
