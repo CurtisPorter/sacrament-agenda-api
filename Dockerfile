@@ -1,5 +1,5 @@
 # Frontend build stage
-FROM node:20-alpine AS frontend
+FROM public.ecr.aws/docker/library/node:24-alpine AS frontend
 
 WORKDIR /src/web
 COPY web/package*.json ./
@@ -8,7 +8,7 @@ COPY web/ ./
 RUN npm run build
 
 # Build stage
-FROM golang:1.22-alpine AS build
+FROM public.ecr.aws/docker/library/golang:1.27-alpine AS build
 
 WORKDIR /src
 COPY go.mod ./
@@ -18,14 +18,15 @@ COPY --from=frontend /src/web/dist ./web/dist
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/sacrament-program .
 
 # Runtime stage
-FROM alpine:3.21
+FROM public.ecr.aws/docker/library/alpine:3.25
 
 ARG UID=1000
 ARG GID=1000
 ENV UID=$UID
 ENV GID=$GID
 
-RUN apk add --no-cache ca-certificates su-exec libreoffice font-liberation \
+RUN apk upgrade --no-cache \
+    && apk add --no-cache ca-certificates su-exec libreoffice-writer font-liberation \
     && addgroup -g "$GID" app \
     && adduser -D -u "$UID" -G app app
 
